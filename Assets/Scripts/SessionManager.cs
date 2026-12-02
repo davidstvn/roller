@@ -224,6 +224,11 @@ public class SessionManager : MonoBehaviour
             await _activeSession.LeaveAsync();
             Debug.Log($"Left session {sessionId}.");
         }
+        catch (SessionException e)
+        {
+            // The Multiplayer Services SDK uses SessionException for API errors.
+            Debug.Log(e);
+        }
         finally
         {
             _activeSession = null;
@@ -291,22 +296,22 @@ public class SessionManager : MonoBehaviour
         return false;
     }
 
-    private async void OnDestroy()
-    {
-        if (_activeSession != null)
-        {
-            try
-            {
-                await _activeSession.LeaveAsync();
-            }
-            catch
-            {
-                // Ignore teardown errors when exiting Play Mode or changing scenes
-            }
-            finally
-            {
-                _activeSession = null;
-            }
-        }
-    }
+    //private async void OnDestroy()
+    //{
+    //    if (_activeSession != null)
+    //    {
+    //        try
+    //        {
+    //            await _activeSession.LeaveAsync();
+    //        }
+    //        catch
+    //        {
+    //            // Ignore teardown errors when exiting Play Mode or changing scenes
+    //        }
+    //        finally
+    //        {
+    //            _activeSession = null;
+    //        }
+    //    }
+    //}
 }
