@@ -447,7 +447,7 @@ Transform:
   m_GameObject: {fileID: 1123763237}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -0.27517343, y: -4.605272, z: 0}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -487,8 +487,7 @@ MonoBehaviour:
   bucketName: roller_data_test
   folderPrefix: 
   localFolderName: DownloadedBackgrounds
-  backgroundSpriteRenderer: {fileID: 0}
-  backgroundUIImage: {fileID: 0}
+  backgroundSpriteRenderer: {fileID: 1123763238}
 --- !u!4 &1214756976
 Transform:
   m_ObjectHideFlags: 0
