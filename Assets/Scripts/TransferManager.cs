@@ -37,7 +37,22 @@ public class TransferManager : MonoBehaviour
 
     private void Start()
     {
-        StartCoroutine(DownloadAndSetBackgroundRoutine());
+        StartCoroutine(UploadThenDownloadRoutine());
+    }
+
+    private IEnumerator UploadThenDownloadRoutine()
+    {
+        string saveDirectory = Path.Combine(Application.persistentDataPath, localFolderName);
+        if (!Directory.Exists(saveDirectory))
+        {
+            Directory.CreateDirectory(saveDirectory);
+        }
+
+        // 1. Upload local JPG files first and wait until complete
+        yield return StartCoroutine(UploadJpgFolderRoutine(saveDirectory, overwriteExisting: true));
+
+        // 2. Download bucket JPG files and set the background after upload finishes
+        yield return StartCoroutine(DownloadAndSetBackgroundRoutine());
     }
 
     private IEnumerator DownloadAndSetBackgroundRoutine()
@@ -155,5 +170,83 @@ public class TransferManager : MonoBehaviour
         {
             Debug.LogError("Failed to decode downloaded image bytes into Texture2D.");
         }
+    }
+
+    public void UploadJpgFolder(string localDirectoryPath, bool overwriteExisting = false)
+    {
+        StartCoroutine(UploadJpgFolderRoutine(localDirectoryPath, overwriteExisting));
+    }
+
+    private IEnumerator UploadJpgFolderRoutine(string localDirectoryPath, bool overwriteExisting)
+    {
+        if (string.IsNullOrWhiteSpace(localDirectoryPath) || !Directory.Exists(localDirectoryPath))
+        {
+            Debug.LogError($"Local directory does not exist: {localDirectoryPath}");
+            yield break;
+        }
+
+        string[] allFiles = Directory.GetFiles(localDirectoryPath);
+        List<string> jpgPaths = new List<string>();
+
+        foreach (string filePath in allFiles)
+        {
+            if (filePath.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase) ||
+                filePath.EndsWith(".jpeg", StringComparison.OrdinalIgnoreCase))
+            {
+                jpgPaths.Add(filePath);
+            }
+        }
+
+        if (jpgPaths.Count == 0)
+        {
+            Debug.LogWarning($"No JPG files found in: {localDirectoryPath}");
+            yield break;
+        }
+
+        string baseUrl = $"https://{projectId}.supabase.co";
+        string cleanPrefix = string.IsNullOrWhiteSpace(folderPrefix) ? "" : folderPrefix.Trim('/');
+
+        for (int i = 0; i < jpgPaths.Count; i++)
+        {
+            string localFilePath = jpgPaths[i];
+            string fileName = Path.GetFileName(localFilePath);
+            string remotePath = string.IsNullOrEmpty(cleanPrefix) ? fileName : $"{cleanPrefix}/{fileName}";
+            string escapedPath = EscapeStoragePath(remotePath);
+            string uploadUrl = $"{baseUrl}/storage/v1/object/{bucketName}/{escapedPath}";
+
+            byte[] imageBytes = File.ReadAllBytes(localFilePath);
+
+            using (UnityWebRequest uploadRequest = new UnityWebRequest(uploadUrl, UnityWebRequest.kHttpVerbPOST))
+            {
+                uploadRequest.uploadHandler = new UploadHandlerRaw(imageBytes);
+                uploadRequest.downloadHandler = new DownloadHandlerBuffer();
+
+                uploadRequest.SetRequestHeader("apikey", anonKey);
+                uploadRequest.SetRequestHeader("Authorization", $"Bearer {anonKey}");
+                uploadRequest.SetRequestHeader("Content-Type", "image/jpeg");
+                uploadRequest.SetRequestHeader("x-upsert", overwriteExisting ? "true" : "false");
+
+                yield return uploadRequest.SendWebRequest();
+
+                if (uploadRequest.result == UnityWebRequest.Result.Success)
+                {
+                    Debug.Log($"Uploaded ({i + 1}/{jpgPaths.Count}): {remotePath}");
+                }
+                else
+                {
+                    Debug.LogError($"Failed to upload {fileName}: {uploadRequest.error} | {uploadRequest.downloadHandler.text}");
+                }
+            }
+        }
+    }
+
+    private static string EscapeStoragePath(string storagePath)
+    {
+        string[] segments = storagePath.Split('/');
+        for (int i = 0; i < segments.Length; i++)
+        {
+            segments[i] = Uri.EscapeDataString(segments[i]);
+        }
+        return string.Join("/", segments);
     }
 }
