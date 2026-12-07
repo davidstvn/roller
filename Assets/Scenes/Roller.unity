@@ -136,7 +136,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!114 &481463768
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -549,12 +549,12 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 4786017334eb2db4c900abb981a54ee4, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: '::'
+  m_EditorClassIdentifier: Assembly-CSharp::TransferManager
   projectId: jchkpnhzomuzxnqyuckw
   anonKey: sb_publishable_dOPgOI6HWAvSy8N5Ppyrvg_LuVgBwsd
   bucketName: roller_data_test
-  folderPrefix: 
-  localFolderName: DownloadedBackgrounds
+  folderPrefix: testFolder/
+  localFolderName: campaignAssets
   backgroundSpriteRenderer: {fileID: 1123763238}
 --- !u!4 &1214756976
 Transform:

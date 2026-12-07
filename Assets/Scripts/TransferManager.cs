@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.Networking;
 using UnityEngine.UI;
 
@@ -13,10 +14,13 @@ public class TransferManager : MonoBehaviour
     [SerializeField] private string projectId = "jchkpnhzomuzxnqyuckw";
     [SerializeField] private string anonKey = "sb_publishable_dOPgOI6HWAvSy8N5Ppyrvg_LuVgBwsd";
     [SerializeField] private string bucketName = "roller_data_test";
-    [SerializeField] private string folderPrefix = ""; // Leave empty for root of bucket, or e.g. "backgrounds/"
+    [SerializeField] private string folderPrefix = "testFolder/"; // Leave empty for root of bucket, or e.g. "backgrounds/"
 
-    [Header("Local Storage")]
-    [SerializeField] private string localFolderName = "DownloadedBackgrounds";
+    [Header("Host Assets")]
+    [SerializeField] private string hostAssetsFolderName = "hostAssets";
+
+    [Header("Campaign Assets")]
+    [SerializeField] private string campaignAssetsFolderName = "campaignAssets";
 
     [Header("Background Target (Assign One)")]
     [SerializeField] private SpriteRenderer backgroundSpriteRenderer;
@@ -35,34 +39,49 @@ public class TransferManager : MonoBehaviour
         public string id;
     }
 
-    private void Start()
+    private void Update()
     {
-        StartCoroutine(UploadThenDownloadRoutine());
-    }
-
-    private IEnumerator UploadThenDownloadRoutine()
-    {
-        string saveDirectory = Path.Combine(Application.persistentDataPath, localFolderName);
-        if (!Directory.Exists(saveDirectory))
+        if (Keyboard.current.uKey.wasPressedThisFrame)
         {
-            Directory.CreateDirectory(saveDirectory);
+            UploadContent();
         }
-
-        // 1. Upload local JPG files first and wait until complete
-        yield return StartCoroutine(UploadJpgFolderRoutine(saveDirectory, overwriteExisting: true));
-
-        // 2. Download bucket JPG files and set the background after upload finishes
-        yield return StartCoroutine(DownloadAndSetBackgroundRoutine());
+        else if (Keyboard.current.dKey.wasPressedThisFrame)
+        {
+            DownloadContent();
+        }
+        else if (Keyboard.current.xKey.wasPressedThisFrame)
+        {
+            DeleteContent();
+        }
     }
 
-    private IEnumerator DownloadAndSetBackgroundRoutine()
+    public void DownloadContent()
+    {
+        StartCoroutine(DownloadCampaignAssetsCoutine());
+    }
+
+    private IEnumerator DownloadCampaignAssetsCoutine()
     {
         string baseUrl = $"https://{projectId}.supabase.co";
         string listUrl = $"{baseUrl}/storage/v1/object/list/{bucketName}";
 
         // Prepare local directory
-        string saveDirectory = Path.Combine(Application.persistentDataPath, localFolderName);
-        if (!Directory.Exists(saveDirectory))
+        string saveDirectory = Path.Combine(Application.persistentDataPath, campaignAssetsFolderName);
+        if (Directory.Exists(saveDirectory))
+        {
+            DirectoryInfo dirInfo = new DirectoryInfo(saveDirectory);
+
+            foreach (FileInfo file in dirInfo.GetFiles())
+            {
+                file.Delete();
+            }
+
+            foreach (DirectoryInfo subDir in dirInfo.GetDirectories())
+            {
+                subDir.Delete(true);
+            }
+        }
+        else
         {
             Directory.CreateDirectory(saveDirectory);
         }
@@ -96,30 +115,29 @@ public class TransferManager : MonoBehaviour
                 yield break;
             }
 
-            // Filter for .jpg / .jpeg files
-            List<string> jpgFiles = new List<string>();
+            List<string> files = new List<string>();
             foreach (var file in fileList.items)
             {
-                if (!string.IsNullOrEmpty(file.name) &&
-                   (file.name.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase) ||
-                    file.name.EndsWith(".jpeg", StringComparison.OrdinalIgnoreCase)))
-                {
-                    jpgFiles.Add(file.name);
-                }
+                if (string.IsNullOrEmpty(file.name) || string.IsNullOrEmpty(file.id) || file.name.EndsWith("/"))
+                    continue;
+
+                files.Add(file.name);
             }
 
-            if (jpgFiles.Count == 0)
+            if (files.Count == 0)
             {
-                Debug.LogWarning("No JPG files found in the bucket.");
+                Debug.LogWarning("No files found in the bucket.");
                 yield break;
             }
 
-            // 2. Download all JPG files
-            for (int i = 0; i < jpgFiles.Count; i++)
+            // 2. Download all files
+            for (int i = 0; i < files.Count; i++)
             {
-                string fileName = jpgFiles[i];
-                string remotePath = string.IsNullOrEmpty(folderPrefix) ? fileName : $"{folderPrefix.TrimEnd('/')}/{fileName}";
-                string downloadUrl = $"{baseUrl}/storage/v1/object/public/{bucketName}/{UnityWebRequest.EscapeURL(remotePath)}";
+                string fileName = files[i];
+                string cleanPrefix = string.IsNullOrWhiteSpace(folderPrefix) ? "" : folderPrefix.Trim('/');
+                string remotePath = string.IsNullOrEmpty(cleanPrefix) ? fileName : $"{cleanPrefix}/{fileName}";
+                string escapedPath = EscapeStoragePath(remotePath);
+                string downloadUrl = $"{baseUrl}/storage/v1/object/public/{bucketName}/{escapedPath}";
                 string localFilePath = Path.Combine(saveDirectory, fileName);
 
                 using (UnityWebRequest downloadRequest = UnityWebRequest.Get(downloadUrl))
@@ -131,54 +149,29 @@ public class TransferManager : MonoBehaviour
                         byte[] imageBytes = downloadRequest.downloadHandler.data;
                         File.WriteAllBytes(localFilePath, imageBytes);
                         Debug.Log($"Saved: {localFilePath}");
-
-                        // 3. Set the first image as the background
-                        if (i == 0)
-                        {
-                            ApplyBackground(imageBytes);
-                        }
                     }
                     else
                     {
-                        Debug.LogError($"Failed to download {fileName}: {downloadRequest.error}");
+                        Debug.LogError($"Failed to download {fileName}: {downloadRequest.error} | {downloadRequest.downloadHandler.text}");
                     }
                 }
             }
         }
     }
 
-    private void ApplyBackground(byte[] imageBytes)
+    public void UploadContent(bool overwriteExisting = true)
     {
-        Texture2D texture = new Texture2D(2, 2);
-        if (texture.LoadImage(imageBytes))
-        {
-            Sprite bgSprite = Sprite.Create(
-                texture,
-                new Rect(0, 0, texture.width, texture.height),
-                new Vector2(0.5f, 0.5f),
-                100f // Pixels Per Unit
-            );
-
-            if (backgroundSpriteRenderer != null)
-            {
-                backgroundSpriteRenderer.sprite = bgSprite;
-            }
-
-            Debug.Log("First image applied as background.");
-        }
-        else
-        {
-            Debug.LogError("Failed to decode downloaded image bytes into Texture2D.");
-        }
+        StartCoroutine(UploadHostAssetsCoroutine(overwriteExisting));
     }
 
-    public void UploadJpgFolder(string localDirectoryPath, bool overwriteExisting = false)
+    private IEnumerator UploadHostAssetsCoroutine(bool overwriteExisting)
     {
-        StartCoroutine(UploadJpgFolderRoutine(localDirectoryPath, overwriteExisting));
-    }
+        string localDirectoryPath = Path.Combine(Application.persistentDataPath, hostAssetsFolderName);
+        if (!Directory.Exists(localDirectoryPath))
+        {
+            Directory.CreateDirectory(localDirectoryPath);
+        }
 
-    private IEnumerator UploadJpgFolderRoutine(string localDirectoryPath, bool overwriteExisting)
-    {
         if (string.IsNullOrWhiteSpace(localDirectoryPath) || !Directory.Exists(localDirectoryPath))
         {
             Debug.LogError($"Local directory does not exist: {localDirectoryPath}");
@@ -186,29 +179,32 @@ public class TransferManager : MonoBehaviour
         }
 
         string[] allFiles = Directory.GetFiles(localDirectoryPath);
-        List<string> jpgPaths = new List<string>();
+        List<string> filePaths = new List<string>();
 
         foreach (string filePath in allFiles)
         {
-            if (filePath.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase) ||
-                filePath.EndsWith(".jpeg", StringComparison.OrdinalIgnoreCase))
+            if (filePath.EndsWith(".png", StringComparison.OrdinalIgnoreCase) ||
+                filePath.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase) ||
+                filePath.EndsWith(".jpeg", StringComparison.OrdinalIgnoreCase) ||
+                filePath.EndsWith(".wav", StringComparison.OrdinalIgnoreCase) ||
+                filePath.EndsWith(".mp3", StringComparison.OrdinalIgnoreCase))
             {
-                jpgPaths.Add(filePath);
+                filePaths.Add(filePath);
             }
         }
 
-        if (jpgPaths.Count == 0)
+        if (filePaths.Count == 0)
         {
-            Debug.LogWarning($"No JPG files found in: {localDirectoryPath}");
+            Debug.LogWarning($"No files found in: {localDirectoryPath}");
             yield break;
         }
 
         string baseUrl = $"https://{projectId}.supabase.co";
         string cleanPrefix = string.IsNullOrWhiteSpace(folderPrefix) ? "" : folderPrefix.Trim('/');
 
-        for (int i = 0; i < jpgPaths.Count; i++)
+        for (int i = 0; i < filePaths.Count; i++)
         {
-            string localFilePath = jpgPaths[i];
+            string localFilePath = filePaths[i];
             string fileName = Path.GetFileName(localFilePath);
             string remotePath = string.IsNullOrEmpty(cleanPrefix) ? fileName : $"{cleanPrefix}/{fileName}";
             string escapedPath = EscapeStoragePath(remotePath);
@@ -230,7 +226,7 @@ public class TransferManager : MonoBehaviour
 
                 if (uploadRequest.result == UnityWebRequest.Result.Success)
                 {
-                    Debug.Log($"Uploaded ({i + 1}/{jpgPaths.Count}): {remotePath}");
+                    Debug.Log($"Uploaded ({i + 1}/{filePaths.Count}): {remotePath}");
                 }
                 else
                 {
@@ -248,5 +244,102 @@ public class TransferManager : MonoBehaviour
             segments[i] = Uri.EscapeDataString(segments[i]);
         }
         return string.Join("/", segments);
+    }
+
+    public void DeleteContent()
+    {
+        StartCoroutine(DeleteContentCorutine());
+    }
+
+    private IEnumerator DeleteContentCorutine()
+    {
+        string baseUrl = $"https://{projectId}.supabase.co";
+        string listUrl = $"{baseUrl}/storage/v1/object/list/{bucketName}";
+        string cleanPrefix = string.IsNullOrWhiteSpace(folderPrefix) ? "" : folderPrefix.Trim('/');
+
+        // 1. List files under the target prefix in the bucket
+        string listPayload = $"{{\"prefix\":\"{(string.IsNullOrEmpty(cleanPrefix) ? "" : cleanPrefix + "/")}\",\"limit\":100,\"offset\":0}}";
+        List<string> pathsToDelete = new List<string>();
+
+        using (UnityWebRequest listRequest = new UnityWebRequest(listUrl, UnityWebRequest.kHttpVerbPOST))
+        {
+            byte[] bodyRaw = Encoding.UTF8.GetBytes(listPayload);
+            listRequest.uploadHandler = new UploadHandlerRaw(bodyRaw);
+            listRequest.downloadHandler = new DownloadHandlerBuffer();
+            listRequest.SetRequestHeader("Content-Type", "application/json");
+            listRequest.SetRequestHeader("apikey", anonKey);
+            listRequest.SetRequestHeader("Authorization", $"Bearer {anonKey}");
+
+            yield return listRequest.SendWebRequest();
+
+            if (listRequest.result != UnityWebRequest.Result.Success)
+            {
+                Debug.LogError($"Failed to list Supabase files for deletion: {listRequest.error} | {listRequest.downloadHandler.text}");
+                yield break;
+            }
+
+            string wrappedJson = "{\"items\":" + listRequest.downloadHandler.text + "}";
+            SupabaseFileList fileList = JsonUtility.FromJson<SupabaseFileList>(wrappedJson);
+
+            if (fileList != null && fileList.items != null)
+            {
+                foreach (var item in fileList.items)
+                {
+                    // Supabase folder placeholders have id == null; skip them
+                    if (string.IsNullOrEmpty(item.name) || string.IsNullOrEmpty(item.id))
+                        continue;
+
+                    string fullRemotePath = string.IsNullOrEmpty(cleanPrefix)
+                        ? item.name
+                        : $"{cleanPrefix}/{item.name}";
+                    pathsToDelete.Add(fullRemotePath);
+                }
+            }
+        }
+
+        if (pathsToDelete.Count == 0)
+        {
+            Debug.Log($"No files found to delete in '{bucketName}' under prefix '{cleanPrefix}'.");
+            yield break;
+        }
+
+        // 2. Delete the listed objects from Supabase Storage (local folders are never touched)
+        string deleteUrl = $"{baseUrl}/storage/v1/object/{bucketName}";
+        string deletePayload = BuildPrefixesJson(pathsToDelete);
+
+        using (UnityWebRequest deleteRequest = new UnityWebRequest(deleteUrl, UnityWebRequest.kHttpVerbDELETE))
+        {
+            byte[] deleteBody = Encoding.UTF8.GetBytes(deletePayload);
+            deleteRequest.uploadHandler = new UploadHandlerRaw(deleteBody);
+            deleteRequest.downloadHandler = new DownloadHandlerBuffer();
+            deleteRequest.SetRequestHeader("Content-Type", "application/json");
+            deleteRequest.SetRequestHeader("apikey", anonKey);
+            deleteRequest.SetRequestHeader("Authorization", $"Bearer {anonKey}");
+
+            yield return deleteRequest.SendWebRequest();
+
+            if (deleteRequest.result == UnityWebRequest.Result.Success)
+            {
+                Debug.Log($"Deleted {pathsToDelete.Count} file(s) from bucket '{bucketName}': {string.Join(", ", pathsToDelete)}");
+            }
+            else
+            {
+                Debug.LogError($"Failed to delete files from '{bucketName}': {deleteRequest.error} | {deleteRequest.downloadHandler.text}");
+            }
+        }
+    }
+
+    private static string BuildPrefixesJson(List<string> paths)
+    {
+        StringBuilder sb = new StringBuilder();
+        sb.Append("{\"prefixes\":[");
+        for (int i = 0; i < paths.Count; i++)
+        {
+            if (i > 0) sb.Append(",");
+            string escaped = paths[i].Replace("\\", "\\\\").Replace("\"", "\\\"");
+            sb.Append($"\"{escaped}\"");
+        }
+        sb.Append("]}");
+        return sb.ToString();
     }
 }
