@@ -8,6 +8,7 @@ using Unity.Services.Multiplayer;
 using Unity.Services.Vivox;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.UI;
 
 public class SessionManager : MonoBehaviour
 {
@@ -18,6 +19,34 @@ public class SessionManager : MonoBehaviour
     private bool _isReady;
     private bool _isBusy;
 
+    public Text text;
+
+    private void Log(string message)
+    {
+        Debug.Log(message);
+        if (text != null)
+        {
+            text.text += message + "\n";
+        }
+    }
+    private void LogWarning(string message)
+    {
+        Debug.LogWarning(message);
+        if (text != null)
+        {
+            text.text += message + "\n";
+        }
+    }
+
+    private void LogException(Exception e)
+    {
+        Debug.LogException(e);
+        if (text != null)
+        {
+            text.text += e.Message + "\n";
+        }
+    }
+
     async void Start()
     {
         try
@@ -26,11 +55,11 @@ public class SessionManager : MonoBehaviour
             await AuthenticationService.Instance.SignInAnonymouslyAsync();
             await VivoxService.Instance.InitializeAsync();
             _isReady = true;
-            Debug.Log($"Signed in! PlayerID: {AuthenticationService.Instance.PlayerId}");
+            Log($"Signed in! PlayerID: {AuthenticationService.Instance.PlayerId}");
         }
         catch (Exception e)
         {
-            Debug.LogException(e);
+            LogException(e);
         }
     }
 
@@ -56,7 +85,7 @@ public class SessionManager : MonoBehaviour
             {
                 if (_activeSession != null)
                 {
-                    Debug.LogWarning($"Already in session '{_activeSession.Name}' ({_activeSession.Id}). Press 'K' to leave first.");
+                    LogWarning($"Already in session '{_activeSession.Name}' ({_activeSession.Id}). Press 'K' to leave first.");
                 }
                 else if (_queriedSessions.Count > 0)
                 {
@@ -64,7 +93,7 @@ public class SessionManager : MonoBehaviour
                 }
                 else
                 {
-                    Debug.LogWarning("No queried sessions cached. Press 'L' first to list sessions.");
+                    LogWarning("No queried sessions cached. Press 'L' first to list sessions.");
                 }
             }
             // K: Leave the current active session
@@ -77,46 +106,52 @@ public class SessionManager : MonoBehaviour
             {
                 await ReconnectAsync();
             }
-            // P: As host, kick the first non-host player in the session
+            // In Update(), replace the 'P' key block with:
             else if (Keyboard.current.pKey.wasPressedThisFrame)
             {
-                if (_activeSession == null)
-                {
-                    Debug.LogWarning("No active session to kick a player from.");
-                }
-                else if (_activeSession.Host != AuthenticationService.Instance.PlayerId)
-                {
-                    Debug.LogWarning("Only the host can kick players.");
-                }
-                else
-                {
-                    string targetPlayerId = null;
-                    if (_activeSession.Players != null)
-                    {
-                        foreach (var player in _activeSession.Players)
-                        {
-                            if (player.Id != AuthenticationService.Instance.PlayerId)
-                            {
-                                targetPlayerId = player.Id;
-                                break;
-                            }
-                        }
-                    }
-
-                    if (!string.IsNullOrEmpty(targetPlayerId))
-                    {
-                        await KickPlayerAsync(targetPlayerId);
-                    }
-                    else
-                    {
-                        Debug.Log("No other players in the session to kick.");
-                    }
-                }
+                await KickFirstNonHostPlayerAsync();
             }
         }
         catch (Exception e)
         {
-            Debug.LogException(e);
+            LogException(e);
+        }
+    }
+
+    public async Task KickFirstNonHostPlayerAsync()
+    {
+        if (_activeSession == null)
+        {
+            LogWarning("No active session to kick a player from.");
+            return;
+        }
+
+        if (_activeSession.Host != AuthenticationService.Instance.PlayerId)
+        {
+            LogWarning("Only the host can kick players.");
+            return;
+        }
+
+        string targetPlayerId = null;
+        if (_activeSession.Players != null)
+        {
+            foreach (var player in _activeSession.Players)
+            {
+                if (player.Id != AuthenticationService.Instance.PlayerId)
+                {
+                    targetPlayerId = player.Id;
+                    break;
+                }
+            }
+        }
+
+        if (!string.IsNullOrEmpty(targetPlayerId))
+        {
+            await KickPlayerAsync(targetPlayerId);
+        }
+        else
+        {
+            Log("No other players in the session to kick.");
         }
     }
 
@@ -127,7 +162,7 @@ public class SessionManager : MonoBehaviour
 
         if (_activeSession != null)
         {
-            Debug.LogWarning($"Already in session {_activeSession.Id} (Code: {_activeSession.Code}). Press 'K' to leave first.");
+            LogWarning($"Already in session {_activeSession.Id} (Code: {_activeSession.Code}). Press 'K' to leave first.");
             return;
         }
 
@@ -149,7 +184,7 @@ public class SessionManager : MonoBehaviour
             AttachSessionEvents(_activeSession);
             SaveSessionTypeMapping(_activeSession.Id, options.Type);
 
-            Debug.Log($"Hosted session '{_activeSession.Name}' | ID: {_activeSession.Id} | Code: {_activeSession.Code}");
+            Log($"Hosted session '{_activeSession.Name}' | ID: {_activeSession.Id} | Code: {_activeSession.Code}");
 
             StartNetcodeAsHost();
             await JoinVivoxForSessionAsync(_activeSession.Id);
@@ -174,11 +209,11 @@ public class SessionManager : MonoBehaviour
             _queriedSessions.Clear();
             _queriedSessions.AddRange(results.Sessions);
 
-            Debug.Log($"Found {_queriedSessions.Count} available session(s):");
+            Log($"Found {_queriedSessions.Count} available session(s):");
             for (int i = 0; i < _queriedSessions.Count; i++)
             {
                 ISessionInfo info = _queriedSessions[i];
-                Debug.Log($"[{i}] Name: '{info.Name}' | ID: {info.Id} | Players: {info.MaxPlayers - info.AvailableSlots}/{info.MaxPlayers}");
+                Log($"[{i}] Name: '{info.Name}' | ID: {info.Id} | Players: {info.MaxPlayers - info.AvailableSlots}/{info.MaxPlayers}");
             }
         }
         finally
@@ -194,7 +229,7 @@ public class SessionManager : MonoBehaviour
 
         if (_activeSession != null)
         {
-            Debug.LogWarning($"Already in session {_activeSession.Id}. Press 'K' to leave first.");
+            LogWarning($"Already in session {_activeSession.Id}. Press 'K' to leave first.");
             return;
         }
 
@@ -211,7 +246,7 @@ public class SessionManager : MonoBehaviour
             AttachSessionEvents(_activeSession);
             SaveSessionTypeMapping(_activeSession.Id, joinOptions.Type);
 
-            Debug.Log($"Joined by code '{joinCode}' -> Session ID: {_activeSession.Id}");
+            Log($"Joined by code '{joinCode}' -> Session ID: {_activeSession.Id}");
 
             StartNetcodeAsClient();
             await JoinVivoxForSessionAsync(_activeSession.Id);
@@ -229,7 +264,7 @@ public class SessionManager : MonoBehaviour
 
         if (_activeSession != null)
         {
-            Debug.LogWarning($"Already in session {_activeSession.Id}. Press 'K' to leave first.");
+            LogWarning($"Already in session {_activeSession.Id}. Press 'K' to leave first.");
             return;
         }
 
@@ -246,7 +281,7 @@ public class SessionManager : MonoBehaviour
             AttachSessionEvents(_activeSession);
             SaveSessionTypeMapping(_activeSession.Id, joinOptions.Type);
 
-            Debug.Log($"Joined by ID -> Session '{_activeSession.Name}' ({_activeSession.Id})");
+            Log($"Joined by ID -> Session '{_activeSession.Name}' ({_activeSession.Id})");
 
             StartNetcodeAsClient();
             await JoinVivoxForSessionAsync(_activeSession.Id);
@@ -264,7 +299,7 @@ public class SessionManager : MonoBehaviour
 
         if (_activeSession == null)
         {
-            Debug.Log("No active session to leave.");
+            Log("No active session to leave.");
             return;
         }
 
@@ -276,11 +311,11 @@ public class SessionManager : MonoBehaviour
             StopNetcode();
 
             await _activeSession.LeaveAsync();
-            Debug.Log($"Left session {sessionId}.");
+            Log($"Left session {sessionId}.");
         }
         catch (SessionException e)
         {
-            Debug.Log(e);
+            LogException(e);
         }
         finally
         {
@@ -297,7 +332,7 @@ public class SessionManager : MonoBehaviour
 
         if (_activeSession != null)
         {
-            Debug.LogWarning($"Already in session {_activeSession.Id}. Press 'K' to leave first.");
+            LogWarning($"Already in session {_activeSession.Id}. Press 'K' to leave first.");
             return;
         }
 
@@ -307,7 +342,7 @@ public class SessionManager : MonoBehaviour
             IList<string> joinedSessionIds = await MultiplayerService.Instance.GetJoinedSessionIdsAsync();
             if (joinedSessionIds == null || joinedSessionIds.Count == 0)
             {
-                Debug.Log("No joined sessions found to reconnect to.");
+                Log("No joined sessions found to reconnect to.");
                 return;
             }
 
@@ -321,7 +356,7 @@ public class SessionManager : MonoBehaviour
 
             _activeSession = await MultiplayerService.Instance.ReconnectToSessionAsync(targetSessionId, reconnectOptions);
             AttachSessionEvents(_activeSession);
-            Debug.Log($"Reconnected to session {targetSessionId}.");
+            Log($"Reconnected to session {targetSessionId}.");
 
             StartNetcodeAsClient();
             await JoinVivoxForSessionAsync(_activeSession.Id);
@@ -347,7 +382,7 @@ public class SessionManager : MonoBehaviour
         }
 
         await VivoxService.Instance.JoinGroupChannelAsync(sessionId, ChatCapability.AudioOnly);
-        Debug.Log($"Joined Vivox voice channel: {sessionId}");
+        Log($"Joined Vivox voice channel: {sessionId}");
     }
 
     private async Task LeaveVivoxChannelAsync(string sessionId)
@@ -356,7 +391,7 @@ public class SessionManager : MonoBehaviour
             return;
 
         await VivoxService.Instance.LeaveChannelAsync(sessionId);
-        Debug.Log($"Left Vivox voice channel: {sessionId}");
+        Log($"Left Vivox voice channel: {sessionId}");
     }
 
     private void StartNetcodeAsHost()
@@ -364,14 +399,14 @@ public class SessionManager : MonoBehaviour
         var netcode = NetworkManager.Singleton;
         if (netcode == null)
         {
-            Debug.LogWarning("No NetworkManager found in scene.");
+            LogWarning("No NetworkManager found in scene.");
             return;
         }
 
         if (!netcode.IsListening)
         {
             netcode.StartHost();
-            Debug.Log("Started Netcode Host.");
+            Log("Started Netcode Host.");
         }
     }
 
@@ -380,14 +415,14 @@ public class SessionManager : MonoBehaviour
         var netcode = NetworkManager.Singleton;
         if (netcode == null)
         {
-            Debug.LogWarning("No NetworkManager found in scene.");
+            LogWarning("No NetworkManager found in scene.");
             return;
         }
 
         if (!netcode.IsListening)
         {
             netcode.StartClient();
-            Debug.Log("Started Netcode Client.");
+            Log("Started Netcode Client.");
         }
     }
 
@@ -397,7 +432,7 @@ public class SessionManager : MonoBehaviour
         if (netcode != null && netcode.IsListening)
         {
             netcode.Shutdown();
-            Debug.Log("Stopped Netcode.");
+            Log("Stopped Netcode.");
         }
     }
 
@@ -430,32 +465,32 @@ public class SessionManager : MonoBehaviour
 
         if (string.IsNullOrWhiteSpace(playerId))
         {
-            Debug.LogWarning("Cannot kick player: playerId is empty.");
+            LogWarning("Cannot kick player: playerId is empty.");
             return;
         }
 
         if (_activeSession == null)
         {
-            Debug.LogWarning("No active session to kick a player from.");
+            LogWarning("No active session to kick a player from.");
             return;
         }
 
         if (playerId == AuthenticationService.Instance.PlayerId)
         {
-            Debug.LogWarning("Use LeaveSessionAsync() instead of kicking yourself.");
+            LogWarning("Use LeaveSessionAsync() instead of kicking yourself.");
             return;
         }
 
         // Check current host ID (accounts for host migration if a previous host left)
         if (_activeSession.Host != AuthenticationService.Instance.PlayerId)
         {
-            Debug.LogWarning($"Only the current host ({_activeSession.Host}) can kick players.");
+            LogWarning($"Only the current host ({_activeSession.Host}) can kick players.");
             return;
         }
 
         if (!_activeSession.HasPlayer(playerId))
         {
-            Debug.LogWarning($"Player '{playerId}' is not currently in session '{_activeSession.Id}'.");
+            LogWarning($"Player '{playerId}' is not currently in session '{_activeSession.Id}'.");
             return;
         }
 
@@ -464,11 +499,11 @@ public class SessionManager : MonoBehaviour
         {
             IHostSession hostSession = _activeSession.AsHost();
             await hostSession.RemovePlayerAsync(playerId);
-            Debug.Log($"Kicked player '{playerId}' from session '{_activeSession.Id}'.");
+            Log($"Kicked player '{playerId}' from session '{_activeSession.Id}'.");
         }
         catch (SessionException e)
         {
-            Debug.LogException(e);
+            LogException(e);
         }
         finally
         {
@@ -486,6 +521,9 @@ public class SessionManager : MonoBehaviour
 
         session.PlayerHasLeft -= HandlePlayerHasLeft;
         session.PlayerHasLeft += HandlePlayerHasLeft;
+
+        session.RemovedFromSession -= HandleRemovedFromSession;
+        session.RemovedFromSession += HandleRemovedFromSession;
     }
 
     private void DetachSessionEvents(ISession session)
@@ -495,19 +533,42 @@ public class SessionManager : MonoBehaviour
 
         session.PlayerJoined -= HandlePlayerJoined;
         session.PlayerHasLeft -= HandlePlayerHasLeft;
+        session.RemovedFromSession -= HandleRemovedFromSession;
+    }
+
+    private async void HandleRemovedFromSession()
+    {
+        ISession removedSession = _activeSession;
+        string sessionId = removedSession?.Id;
+
+        DetachSessionEvents(removedSession);
+        _activeSession = null;
+
+        Log($"Removed from session '{sessionId}'. Cleaning up Vivox and Netcode...");
+
+        try
+        {
+            await LeaveVivoxChannelAsync(sessionId);
+        }
+        catch (Exception e)
+        {
+            LogException(e);
+        }
+
+        StopNetcode();
     }
 
     private void HandlePlayerJoined(string playerId)
     {
         int count = _activeSession?.Players?.Count ?? 0;
         int max = _activeSession?.MaxPlayers ?? 0;
-        Debug.Log($"Player joined session '{_activeSession?.Name}': {playerId} ({count}/{max} players)");
+        Log($"Player joined session '{_activeSession?.Name}': {playerId} ({count}/{max} players)");
     }
 
     private void HandlePlayerHasLeft(string playerId)
     {
         int count = _activeSession?.Players?.Count ?? 0;
         int max = _activeSession?.MaxPlayers ?? 0;
-        Debug.Log($"Player left session '{_activeSession?.Name}': {playerId} ({count}/{max} players)");
+        Log($"Player left session '{_activeSession?.Name}': {playerId} ({count}/{max} players)");
     }
 }
