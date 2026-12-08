@@ -537,7 +537,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!114 &1214756975
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -554,7 +554,8 @@ MonoBehaviour:
   anonKey: sb_publishable_dOPgOI6HWAvSy8N5Ppyrvg_LuVgBwsd
   bucketName: roller_data_test
   folderPrefix: testFolder/
-  localFolderName: campaignAssets
+  hostAssetsFolderName: hostAssets
+  campaignAssetsFolderName: campaignAssets
   backgroundSpriteRenderer: {fileID: 1123763238}
 --- !u!4 &1214756976
 Transform:
