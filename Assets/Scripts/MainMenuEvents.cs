@@ -37,6 +37,8 @@ public class MainMenuEvents : MonoBehaviour
         _selectedCampaignDropdownField?.RegisterValueChangedCallback(OnSelectedCampaignChanged);
 
         _joinCampaignContainer = _uiDocument.rootVisualElement.Q<VisualElement>("JoinCampaignContainer");
+
+        DisplayOnly(_defaultContainer);
     }
 
     private void OnDisable()
@@ -126,10 +128,12 @@ public class MainMenuEvents : MonoBehaviour
     {
         if (_hostCampaignContainer.style.display == DisplayStyle.Flex || _joinCampaignContainer.style.display == DisplayStyle.Flex)
         {
+            Debug.Log("Returning to default menu.");
             DisplayOnly(_defaultContainer);
         }
         else
         {
+            Debug.Log("Toggling menu visibility.");
             bool isVisible = _uiDocument.rootVisualElement.resolvedStyle.display != DisplayStyle.None;
             _uiDocument.rootVisualElement.style.display = isVisible ? DisplayStyle.None : DisplayStyle.Flex;
         }
