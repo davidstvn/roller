@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.IO;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UIElements;
@@ -11,6 +13,8 @@ public class MainMenuEvents : MonoBehaviour
     private VisualElement _defaultContainer;
     private VisualElement _hostCampaignContainer;
     private VisualElement _joinCampaignContainer;
+    [SerializeField] private TransferManager _transferManager;
+    private DropdownField _selectedCampaignDropdownField;
 
     private void Awake()
     {
@@ -27,6 +31,11 @@ public class MainMenuEvents : MonoBehaviour
         _quitButton.RegisterCallback<ClickEvent>(OnQuitButtonClick);
 
         _hostCampaignContainer = _uiDocument.rootVisualElement.Q<VisualElement>("HostCampaignContainer");
+
+        _selectedCampaignDropdownField = _uiDocument.rootVisualElement.Q<DropdownField>("SelectedCampaignDropdownField");
+        InitializeCampaignDropdown();
+        _selectedCampaignDropdownField?.RegisterValueChangedCallback(OnSelectedCampaignChanged);
+
         _joinCampaignContainer = _uiDocument.rootVisualElement.Q<VisualElement>("JoinCampaignContainer");
     }
 
@@ -35,6 +44,57 @@ public class MainMenuEvents : MonoBehaviour
         _hostCampaignButton.UnregisterCallback<ClickEvent>(OnHostCampaignButtonClick);
         _joinCampaignButton.UnregisterCallback<ClickEvent>(OnJoinCampaignButtonClick);
         _quitButton.UnregisterCallback<ClickEvent>(OnQuitButtonClick);
+
+        _selectedCampaignDropdownField?.UnregisterValueChangedCallback(OnSelectedCampaignChanged);
+    }
+
+    private void InitializeCampaignDropdown()
+    {
+        if (_selectedCampaignDropdownField == null || _transferManager == null)
+        {
+            return;
+        }
+
+        string hostAssetsPath = Path.Combine(Application.persistentDataPath, _transferManager.HostAssetsFolderName);
+        List<string> folderNames = new List<string>();
+
+        if (Directory.Exists(hostAssetsPath))
+        {
+            string[] subDirectories = Directory.GetDirectories(hostAssetsPath);
+            for (int i = 0; i < subDirectories.Length; i++)
+            {
+                folderNames.Add(Path.GetFileName(subDirectories[i]));
+            }
+        }
+
+        _selectedCampaignDropdownField.choices = folderNames;
+
+        if (folderNames.Count > 0)
+        {
+            string currentSelection = _transferManager.SelectedFolder;
+            if (!string.IsNullOrWhiteSpace(currentSelection) && folderNames.Contains(currentSelection))
+            {
+                _selectedCampaignDropdownField.SetValueWithoutNotify(currentSelection);
+            }
+            else
+            {
+                _selectedCampaignDropdownField.value = folderNames[0];
+                _transferManager.SelectedFolder = folderNames[0];
+            }
+        }
+        else
+        {
+            _selectedCampaignDropdownField.SetValueWithoutNotify(string.Empty);
+            _transferManager.SelectedFolder = string.Empty;
+        }
+    }
+
+    private void OnSelectedCampaignChanged(ChangeEvent<string> evt)
+    {
+        if (_transferManager != null)
+        {
+            _transferManager.SelectedFolder = evt.newValue;
+        }
     }
 
     private void OnHostCampaignButtonClick(ClickEvent evt)

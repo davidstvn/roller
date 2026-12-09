@@ -18,7 +18,13 @@ public class TransferManager : MonoBehaviour
 
     [Header("Host Assets")]
     [SerializeField] private string hostAssetsFolderName = "hostAssets";
+    public string HostAssetsFolderName => hostAssetsFolderName;
     [SerializeField] private string selectedFolder = "Rogue Nights 3";
+    public string SelectedFolder
+    {
+        get => selectedFolder;
+        set => selectedFolder = value;
+    }
 
     [Header("Campaign Assets")]
     [SerializeField] private string campaignAssetsFolderName = "campaignAssets";

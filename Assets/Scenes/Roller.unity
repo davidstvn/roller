@@ -187,6 +187,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d28f102166a3a1c4a8357b5a28e990c9, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MainMenuEvents
+  _transferManager: {fileID: 1214756975}
 --- !u!1 &519420028
 GameObject:
   m_ObjectHideFlags: 0
