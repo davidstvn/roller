@@ -71,16 +71,8 @@ public class MainMenuEvents : MonoBehaviour
 
         if (folderNames.Count > 0)
         {
-            string currentSelection = _transferManager.SelectedFolder;
-            if (!string.IsNullOrWhiteSpace(currentSelection) && folderNames.Contains(currentSelection))
-            {
-                _selectedCampaignDropdownField.SetValueWithoutNotify(currentSelection);
-            }
-            else
-            {
-                _selectedCampaignDropdownField.value = folderNames[0];
-                _transferManager.SelectedFolder = folderNames[0];
-            }
+            _selectedCampaignDropdownField.SetValueWithoutNotify(folderNames[0]);
+            _transferManager.SelectedFolder = folderNames[0];
         }
         else
         {
