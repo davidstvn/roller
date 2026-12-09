@@ -14,16 +14,41 @@ public class TransferManager : MonoBehaviour
     [SerializeField] private string projectId = "jchkpnhzomuzxnqyuckw";
     [SerializeField] private string anonKey = "sb_publishable_dOPgOI6HWAvSy8N5Ppyrvg_LuVgBwsd";
     [SerializeField] private string bucketName = "roller_data_test";
-    [SerializeField] private string folderPrefix = "testFolder/"; // Leave empty for root of bucket, or e.g. "backgrounds/"
+    [SerializeField] private string folderPrefix = "";
 
     [Header("Host Assets")]
     [SerializeField] private string hostAssetsFolderName = "hostAssets";
+    [SerializeField] private string selectedFolder = "Rogue Nights 3";
 
     [Header("Campaign Assets")]
     [SerializeField] private string campaignAssetsFolderName = "campaignAssets";
 
     [Header("Background Target (Assign One)")]
     [SerializeField] private SpriteRenderer backgroundSpriteRenderer;
+
+    [SerializeField] private SessionManager sessionManager;
+
+    private void OnEnable()
+    {
+        if (sessionManager != null)
+        {
+            sessionManager.ActiveSessionIdChanged += HandleActiveSessionIdChanged;
+            HandleActiveSessionIdChanged(sessionManager.ActiveSessionId);
+        }
+    }
+
+    private void OnDisable()
+    {
+        if (sessionManager != null)
+        {
+            sessionManager.ActiveSessionIdChanged -= HandleActiveSessionIdChanged;
+        }
+    }
+
+    private void HandleActiveSessionIdChanged(string sessionId)
+    {
+        folderPrefix = string.IsNullOrWhiteSpace(sessionId) ? "" : $"{sessionId.Trim('/')}/";
+    }
 
     // Helper classes for parsing Supabase JSON response
     [Serializable]
@@ -62,6 +87,11 @@ public class TransferManager : MonoBehaviour
 
     private IEnumerator DownloadCampaignAssetsCoutine()
     {
+        if (!HasValidSessionPrefix())
+        {
+            yield break;
+        }
+
         string baseUrl = $"https://{projectId}.supabase.co";
         string listUrl = $"{baseUrl}/storage/v1/object/list/{bucketName}";
 
@@ -166,11 +196,15 @@ public class TransferManager : MonoBehaviour
 
     private IEnumerator UploadHostAssetsCoroutine(bool overwriteExisting)
     {
-        string localDirectoryPath = Path.Combine(Application.persistentDataPath, hostAssetsFolderName);
-        if (!Directory.Exists(localDirectoryPath))
+        if (!HasValidSessionPrefix())
         {
-            Directory.CreateDirectory(localDirectoryPath);
+            yield break;
         }
+
+        string baseHostDirectory = Path.Combine(Application.persistentDataPath, hostAssetsFolderName);
+        string localDirectoryPath = string.IsNullOrWhiteSpace(selectedFolder)
+            ? baseHostDirectory
+            : Path.Combine(baseHostDirectory, selectedFolder.Trim('/', '\\'));
 
         if (string.IsNullOrWhiteSpace(localDirectoryPath) || !Directory.Exists(localDirectoryPath))
         {
@@ -219,7 +253,7 @@ public class TransferManager : MonoBehaviour
 
                 uploadRequest.SetRequestHeader("apikey", anonKey);
                 uploadRequest.SetRequestHeader("Authorization", $"Bearer {anonKey}");
-                uploadRequest.SetRequestHeader("Content-Type", "image/jpeg");
+                uploadRequest.SetRequestHeader("Content-Type", GetMimeType(fileName));
                 uploadRequest.SetRequestHeader("x-upsert", overwriteExisting ? "true" : "false");
 
                 yield return uploadRequest.SendWebRequest();
@@ -234,6 +268,18 @@ public class TransferManager : MonoBehaviour
                 }
             }
         }
+    }
+
+    private static string GetMimeType(string fileName)
+    {
+        return Path.GetExtension(fileName).ToLowerInvariant() switch
+        {
+            ".png" => "image/png",
+            ".jpg" or ".jpeg" => "image/jpeg",
+            ".wav" => "audio/wav",
+            ".mp3" => "audio/mpeg",
+            _ => "application/octet-stream",
+        };
     }
 
     private static string EscapeStoragePath(string storagePath)
@@ -341,5 +387,16 @@ public class TransferManager : MonoBehaviour
         }
         sb.Append("]}");
         return sb.ToString();
+    }
+
+    private bool HasValidSessionPrefix()
+    {
+        if (string.IsNullOrWhiteSpace(folderPrefix))
+        {
+            Debug.LogWarning("Cannot transfer content: no active session ID is set.");
+            return false;
+        }
+
+        return true;
     }
 }

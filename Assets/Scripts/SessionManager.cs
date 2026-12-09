@@ -19,6 +19,9 @@ public class SessionManager : MonoBehaviour
     private bool _isReady;
     private bool _isBusy;
 
+    public string ActiveSessionId => _activeSession?.Id;
+    public event Action<string> ActiveSessionIdChanged;
+
     public Text text;
 
     private void Log(string message)
@@ -181,6 +184,7 @@ public class SessionManager : MonoBehaviour
             }
 
             _activeSession = await MultiplayerService.Instance.CreateSessionAsync(options);
+            ActiveSessionIdChanged?.Invoke(_activeSession?.Id);
             AttachSessionEvents(_activeSession);
             SaveSessionTypeMapping(_activeSession.Id, options.Type);
 
@@ -243,6 +247,7 @@ public class SessionManager : MonoBehaviour
             }
 
             _activeSession = await MultiplayerService.Instance.JoinSessionByCodeAsync(joinCode.Trim(), joinOptions);
+            ActiveSessionIdChanged?.Invoke(_activeSession?.Id);
             AttachSessionEvents(_activeSession);
             SaveSessionTypeMapping(_activeSession.Id, joinOptions.Type);
 
@@ -278,6 +283,7 @@ public class SessionManager : MonoBehaviour
             }
 
             _activeSession = await MultiplayerService.Instance.JoinSessionByIdAsync(sessionId, joinOptions);
+            ActiveSessionIdChanged?.Invoke(_activeSession?.Id);
             AttachSessionEvents(_activeSession);
             SaveSessionTypeMapping(_activeSession.Id, joinOptions.Type);
 
@@ -321,6 +327,7 @@ public class SessionManager : MonoBehaviour
         {
             DetachSessionEvents(_activeSession);
             _activeSession = null;
+            ActiveSessionIdChanged?.Invoke(null);
             _isBusy = false;
         }
     }
@@ -355,6 +362,7 @@ public class SessionManager : MonoBehaviour
             }
 
             _activeSession = await MultiplayerService.Instance.ReconnectToSessionAsync(targetSessionId, reconnectOptions);
+            ActiveSessionIdChanged?.Invoke(_activeSession?.Id);
             AttachSessionEvents(_activeSession);
             Log($"Reconnected to session {targetSessionId}.");
 
@@ -543,6 +551,7 @@ public class SessionManager : MonoBehaviour
 
         DetachSessionEvents(removedSession);
         _activeSession = null;
+        ActiveSessionIdChanged?.Invoke(null);
 
         Log($"Removed from session '{sessionId}'. Cleaning up Vivox and Netcode...");
 

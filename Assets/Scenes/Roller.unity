@@ -136,7 +136,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!114 &481463768
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -537,7 +537,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!114 &1214756975
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -553,10 +553,12 @@ MonoBehaviour:
   projectId: jchkpnhzomuzxnqyuckw
   anonKey: sb_publishable_dOPgOI6HWAvSy8N5Ppyrvg_LuVgBwsd
   bucketName: roller_data_test
-  folderPrefix: testFolder/
+  folderPrefix: 
   hostAssetsFolderName: hostAssets
+  selectedFolder: Rogue Nights 3
   campaignAssetsFolderName: campaignAssets
   backgroundSpriteRenderer: {fileID: 1123763238}
+  sessionManager: {fileID: 2033457907}
 --- !u!4 &1214756976
 Transform:
   m_ObjectHideFlags: 0
@@ -590,7 +592,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!114 &1519348643
 MonoBehaviour:
   m_ObjectHideFlags: 0
