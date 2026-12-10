@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
@@ -12,9 +13,11 @@ public class MainMenuEvents : MonoBehaviour
     private Button _quitButton;
     private VisualElement _defaultContainer;
     private VisualElement _hostCampaignContainer;
-    private VisualElement _joinCampaignContainer;
-    //[SerializeField] private TransferManager _transferManager;
     private DropdownField _selectedCampaignDropdownField;
+    private Button _startCampaignButton;
+    private VisualElement _joinCampaignContainer;
+
+    [SerializeField] private SessionManager sessionManager;
 
     private void Awake()
     {
@@ -32,6 +35,9 @@ public class MainMenuEvents : MonoBehaviour
 
         _hostCampaignContainer = _uiDocument.rootVisualElement.Q<VisualElement>("HostCampaignContainer");
 
+        _startCampaignButton = _uiDocument.rootVisualElement.Q<Button>("StartCampaignButton");
+        _startCampaignButton.RegisterCallback<ClickEvent>(OnStartCampaignButtonClick);
+
         _selectedCampaignDropdownField = _uiDocument.rootVisualElement.Q<DropdownField>("SelectedCampaignDropdownField");
         InitializeCampaignDropdown();
         _selectedCampaignDropdownField?.RegisterValueChangedCallback(OnSelectedCampaignChanged);
@@ -46,6 +52,8 @@ public class MainMenuEvents : MonoBehaviour
         _hostCampaignButton.UnregisterCallback<ClickEvent>(OnHostCampaignButtonClick);
         _joinCampaignButton.UnregisterCallback<ClickEvent>(OnJoinCampaignButtonClick);
         _quitButton.UnregisterCallback<ClickEvent>(OnQuitButtonClick);
+
+        _startCampaignButton.UnregisterCallback<ClickEvent>(OnStartCampaignButtonClick);
 
         _selectedCampaignDropdownField?.UnregisterValueChangedCallback(OnSelectedCampaignChanged);
     }
@@ -80,6 +88,31 @@ public class MainMenuEvents : MonoBehaviour
         {
             _selectedCampaignDropdownField.SetValueWithoutNotify(string.Empty);
             GameSettings.SelectedFolder = string.Empty;
+        }
+    }
+
+    private async void OnStartCampaignButtonClick(ClickEvent evt)
+    {
+        Debug.Log("Start Campaign button clicked.");
+
+        if (sessionManager == null)
+        {
+            Debug.LogError("SessionManager reference is not assigned on MainMenuEvents.");
+            return;
+        }
+
+        _startCampaignButton?.SetEnabled(false);
+        try
+        {
+            await sessionManager.StartSessionAsHostAsync();
+        }
+        catch (Exception ex)
+        {
+            Debug.LogException(ex);
+        }
+        finally
+        {
+            _startCampaignButton?.SetEnabled(true);
         }
     }
 
