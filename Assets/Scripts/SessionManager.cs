@@ -173,8 +173,11 @@ public class SessionManager : MonoBehaviour
         _isBusy = true;
         try
         {
+            string sessionName = string.IsNullOrWhiteSpace(GameSettings.SelectedFolder) ? "Adventure" : GameSettings.SelectedFolder.Trim();
+
             var options = new SessionOptions
             {
+                Name = sessionName,
                 MaxPlayers = GameSettings.AllowedPlayers,
                 IsPrivate = false
             }.WithRelayNetwork();
@@ -190,7 +193,7 @@ public class SessionManager : MonoBehaviour
             SetCurrentPlayerName(GameSettings.PlayerName);
             SaveSessionTypeMapping(_activeSession.Id, options.Type);
 
-            Log($"Hosted session '{_activeSession.Name}' | ID: {_activeSession.Id} | Code: {_activeSession.Code} | Host name: {_activeSession.CurrentPlayer.Properties["name"].Value}");
+            Log($"Hosted session '{_activeSession.Name}' | ID: {_activeSession.Id} | Session name: {_activeSession.Name} | Code: {_activeSession.Code} | Host name: {_activeSession.CurrentPlayer.Properties["name"].Value}");
 
             StartNetcodeAsHost();
             await JoinVivoxForSessionAsync(_activeSession.Id);
