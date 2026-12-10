@@ -10,6 +10,8 @@ public static class GameSettings
     public static string SelectedFolder = "";
     public static int AllowedPlayers = 4;
 
+    public static string HostAssetsFolderName = "hostAssets";
+
     private static string FilePath => Path.Combine(Application.persistentDataPath, FileName);
 
     [Serializable]

@@ -13,7 +13,7 @@ public class MainMenuEvents : MonoBehaviour
     private VisualElement _defaultContainer;
     private VisualElement _hostCampaignContainer;
     private VisualElement _joinCampaignContainer;
-    [SerializeField] private TransferManager _transferManager;
+    //[SerializeField] private TransferManager _transferManager;
     private DropdownField _selectedCampaignDropdownField;
 
     private void Awake()
@@ -52,12 +52,12 @@ public class MainMenuEvents : MonoBehaviour
 
     private void InitializeCampaignDropdown()
     {
-        if (_selectedCampaignDropdownField == null || _transferManager == null)
+        if (_selectedCampaignDropdownField == null)
         {
             return;
         }
 
-        string hostAssetsPath = Path.Combine(Application.persistentDataPath, _transferManager.HostAssetsFolderName);
+        string hostAssetsPath = Path.Combine(Application.persistentDataPath, GameSettings.HostAssetsFolderName);
         List<string> folderNames = new List<string>();
 
         if (Directory.Exists(hostAssetsPath))
@@ -74,21 +74,19 @@ public class MainMenuEvents : MonoBehaviour
         if (folderNames.Count > 0)
         {
             _selectedCampaignDropdownField.SetValueWithoutNotify(folderNames[0]);
-            _transferManager.SelectedFolder = folderNames[0];
+            GameSettings.SelectedFolder = folderNames[0];
         }
         else
         {
             _selectedCampaignDropdownField.SetValueWithoutNotify(string.Empty);
-            _transferManager.SelectedFolder = string.Empty;
+            GameSettings.SelectedFolder = string.Empty;
         }
     }
 
     private void OnSelectedCampaignChanged(ChangeEvent<string> evt)
     {
-        if (_transferManager != null)
-        {
-            _transferManager.SelectedFolder = evt.newValue;
-        }
+        GameSettings.SelectedFolder = evt.newValue;
+        GameSettings.Save();
     }
 
     private void OnHostCampaignButtonClick(ClickEvent evt)

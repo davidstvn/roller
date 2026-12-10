@@ -16,22 +16,6 @@ public class TransferManager : MonoBehaviour
     [SerializeField] private string bucketName = "roller_data_test";
     [SerializeField] private string folderPrefix = "";
 
-    [Header("Host Assets")]
-    [SerializeField] private string hostAssetsFolderName = "hostAssets";
-    public string HostAssetsFolderName => hostAssetsFolderName;
-    [SerializeField] private string selectedFolder = "Rogue Nights 3";
-    public string SelectedFolder
-    {
-        get => selectedFolder;
-        set => selectedFolder = value;
-    }
-
-    [Header("Campaign Assets")]
-    [SerializeField] private string campaignAssetsFolderName = "campaignAssets";
-
-    [Header("Background Target (Assign One)")]
-    [SerializeField] private SpriteRenderer backgroundSpriteRenderer;
-
     [SerializeField] private SessionManager sessionManager;
 
     private void OnEnable()
@@ -55,6 +39,12 @@ public class TransferManager : MonoBehaviour
     {
         folderPrefix = string.IsNullOrWhiteSpace(sessionId) ? "" : $"{sessionId.Trim('/')}/";
     }
+
+    [Header("Campaign Assets")]
+    [SerializeField] private string campaignAssetsFolderName = "campaignAssets";
+
+    [Header("Background Target (Assign One)")]
+    [SerializeField] private SpriteRenderer backgroundSpriteRenderer;
 
     // Helper classes for parsing Supabase JSON response
     [Serializable]
@@ -207,10 +197,10 @@ public class TransferManager : MonoBehaviour
             yield break;
         }
 
-        string baseHostDirectory = Path.Combine(Application.persistentDataPath, hostAssetsFolderName);
-        string localDirectoryPath = string.IsNullOrWhiteSpace(selectedFolder)
+        string baseHostDirectory = Path.Combine(Application.persistentDataPath, GameSettings.HostAssetsFolderName);
+        string localDirectoryPath = string.IsNullOrWhiteSpace(GameSettings.SelectedFolder)
             ? baseHostDirectory
-            : Path.Combine(baseHostDirectory, selectedFolder.Trim('/', '\\'));
+            : Path.Combine(baseHostDirectory, GameSettings.SelectedFolder.Trim('/', '\\'));
 
         if (string.IsNullOrWhiteSpace(localDirectoryPath) || !Directory.Exists(localDirectoryPath))
         {

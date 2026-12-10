@@ -187,7 +187,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d28f102166a3a1c4a8357b5a28e990c9, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MainMenuEvents
-  _transferManager: {fileID: 1214756975}
 --- !u!1 &519420028
 GameObject:
   m_ObjectHideFlags: 0
@@ -555,11 +554,9 @@ MonoBehaviour:
   anonKey: sb_publishable_dOPgOI6HWAvSy8N5Ppyrvg_LuVgBwsd
   bucketName: roller_data_test
   folderPrefix: 
-  hostAssetsFolderName: hostAssets
-  selectedFolder: Rogue Nights 3
+  sessionManager: {fileID: 2033457907}
   campaignAssetsFolderName: campaignAssets
   backgroundSpriteRenderer: {fileID: 1123763238}
-  sessionManager: {fileID: 2033457907}
 --- !u!4 &1214756976
 Transform:
   m_ObjectHideFlags: 0
