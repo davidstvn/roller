@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using Unity.Netcode;
 using Unity.Services.Authentication;
 using Unity.Services.Core;
+using Unity.Services.Lobbies.Models;
 using Unity.Services.Multiplayer;
 using Unity.Services.Vivox;
 using UnityEngine;
@@ -174,8 +175,8 @@ public class SessionManager : MonoBehaviour
         {
             var options = new SessionOptions
             {
-                MaxPlayers = 2,
-                IsPrivate = false // Must be false for QuerySessionsAsync discovery
+                MaxPlayers = GameSettings.AllowedPlayers,
+                IsPrivate = false
             }.WithRelayNetwork();
 
             if (!string.IsNullOrEmpty(sessionType))
@@ -186,9 +187,10 @@ public class SessionManager : MonoBehaviour
             _activeSession = await MultiplayerService.Instance.CreateSessionAsync(options);
             ActiveSessionIdChanged?.Invoke(_activeSession?.Id);
             AttachSessionEvents(_activeSession);
+            SetCurrentPlayerName(GameSettings.PlayerName);
             SaveSessionTypeMapping(_activeSession.Id, options.Type);
 
-            Log($"Hosted session '{_activeSession.Name}' | ID: {_activeSession.Id} | Code: {_activeSession.Code}");
+            Log($"Hosted session '{_activeSession.Name}' | ID: {_activeSession.Id} | Code: {_activeSession.Code} | Host name: {_activeSession.CurrentPlayer.Properties["name"].Value}");
 
             StartNetcodeAsHost();
             await JoinVivoxForSessionAsync(_activeSession.Id);
@@ -197,6 +199,14 @@ public class SessionManager : MonoBehaviour
         {
             _isBusy = false;
         }
+    }
+
+    private void SetCurrentPlayerName(string name)
+    {
+        if (_activeSession == null || _activeSession.CurrentPlayer == null)
+            return;
+        PlayerProperty playerProperty = new(visibility: VisibilityPropertyOptions.Public, value: name);
+        _activeSession.CurrentPlayer.SetProperty("name", playerProperty);
     }
 
     public async Task ListAvailableSessionsAsync()
@@ -226,41 +236,42 @@ public class SessionManager : MonoBehaviour
         }
     }
 
-    public async Task JoinByCodeAsync(string joinCode, string sessionType = null)
-    {
-        if (_isBusy || string.IsNullOrWhiteSpace(joinCode))
-            return;
+    //public async Task JoinByCodeAsync(string joinCode, string sessionType = null)
+    //{
+    //    if (_isBusy || string.IsNullOrWhiteSpace(joinCode))
+    //        return;
 
-        if (_activeSession != null)
-        {
-            LogWarning($"Already in session {_activeSession.Id}. Press 'K' to leave first.");
-            return;
-        }
+    //    if (_activeSession != null)
+    //    {
+    //        LogWarning($"Already in session {_activeSession.Id}. Press 'K' to leave first.");
+    //        return;
+    //    }
 
-        _isBusy = true;
-        try
-        {
-            var joinOptions = new JoinSessionOptions();
-            if (!string.IsNullOrEmpty(sessionType))
-            {
-                joinOptions.Type = sessionType;
-            }
+    //    _isBusy = true;
+    //    try
+    //    {
+    //        var joinOptions = new JoinSessionOptions();
+    //        if (!string.IsNullOrEmpty(sessionType))
+    //        {
+    //            joinOptions.Type = sessionType;
+    //        }
 
-            _activeSession = await MultiplayerService.Instance.JoinSessionByCodeAsync(joinCode.Trim(), joinOptions);
-            ActiveSessionIdChanged?.Invoke(_activeSession?.Id);
-            AttachSessionEvents(_activeSession);
-            SaveSessionTypeMapping(_activeSession.Id, joinOptions.Type);
+    //        _activeSession = await MultiplayerService.Instance.JoinSessionByCodeAsync(joinCode.Trim(), joinOptions);
+    //        ActiveSessionIdChanged?.Invoke(_activeSession?.Id);
+    //        AttachSessionEvents(_activeSession);
+    //        SetCurrentPlayerName(GameSettings.PlayerName);
+    //        SaveSessionTypeMapping(_activeSession.Id, joinOptions.Type);
 
-            Log($"Joined by code '{joinCode}' -> Session ID: {_activeSession.Id}");
+    //        Log($"Joined by code '{joinCode}' -> Session ID: {_activeSession.Id} | Client name: {_activeSession.CurrentPlayer.Properties["name"].Value}");
 
-            StartNetcodeAsClient();
-            await JoinVivoxForSessionAsync(_activeSession.Id);
-        }
-        finally
-        {
-            _isBusy = false;
-        }
-    }
+    //        StartNetcodeAsClient();
+    //        await JoinVivoxForSessionAsync(_activeSession.Id);
+    //    }
+    //    finally
+    //    {
+    //        _isBusy = false;
+    //    }
+    //}
 
     public async Task JoinByIdAsync(string sessionId, string sessionType = null)
     {
@@ -281,13 +292,18 @@ public class SessionManager : MonoBehaviour
             {
                 joinOptions.Type = sessionType;
             }
+            joinOptions.PlayerProperties = new Dictionary<string, PlayerProperty>
+            {
+                { "name", new PlayerProperty(GameSettings.PlayerName, VisibilityPropertyOptions.Public) }
+            };
 
             _activeSession = await MultiplayerService.Instance.JoinSessionByIdAsync(sessionId, joinOptions);
             ActiveSessionIdChanged?.Invoke(_activeSession?.Id);
             AttachSessionEvents(_activeSession);
+            //SetCurrentPlayerName(GameSettings.PlayerName);
             SaveSessionTypeMapping(_activeSession.Id, joinOptions.Type);
 
-            Log($"Joined by ID -> Session '{_activeSession.Name}' ({_activeSession.Id})");
+            Log($"Joined by ID -> Session '{_activeSession.Name}' ({_activeSession.Id}) | Client name: {_activeSession.CurrentPlayer.Properties["name"].Value}");
 
             StartNetcodeAsClient();
             await JoinVivoxForSessionAsync(_activeSession.Id);
@@ -364,6 +380,7 @@ public class SessionManager : MonoBehaviour
             _activeSession = await MultiplayerService.Instance.ReconnectToSessionAsync(targetSessionId, reconnectOptions);
             ActiveSessionIdChanged?.Invoke(_activeSession?.Id);
             AttachSessionEvents(_activeSession);
+            SetCurrentPlayerName(GameSettings.PlayerName);
             Log($"Reconnected to session {targetSessionId}.");
 
             StartNetcodeAsClient();
@@ -569,9 +586,28 @@ public class SessionManager : MonoBehaviour
 
     private void HandlePlayerJoined(string playerId)
     {
+        string playerName = playerId;
+
+        if (_activeSession?.Players != null)
+        {
+            foreach (var player in _activeSession.Players)
+            {
+                if (player.Id == playerId)
+                {
+                    if (player.Properties != null &&
+                        player.Properties.TryGetValue("name", out PlayerProperty nameProp) &&
+                        !string.IsNullOrWhiteSpace(nameProp.Value))
+                    {
+                        playerName = nameProp.Value;
+                    }
+                    break;
+                }
+            }
+        }
+
         int count = _activeSession?.Players?.Count ?? 0;
         int max = _activeSession?.MaxPlayers ?? 0;
-        Log($"Player joined session '{_activeSession?.Name}': {playerId} ({count}/{max} players)");
+        Log($"Player joined session '{_activeSession?.Name}': {playerName} ({playerId}) ({count}/{max} players)");
     }
 
     private void HandlePlayerHasLeft(string playerId)
