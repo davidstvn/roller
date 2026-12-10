@@ -15,6 +15,7 @@ public class MainMenuEvents : MonoBehaviour
     private VisualElement _hostCampaignContainer;
     private DropdownField _selectedCampaignDropdownField;
     private Button _startCampaignButton;
+    private DropdownField _allowedPlayersDropdownField;
     private VisualElement _joinCampaignContainer;
 
     [SerializeField] private SessionManager sessionManager;
@@ -35,12 +36,16 @@ public class MainMenuEvents : MonoBehaviour
 
         _hostCampaignContainer = _uiDocument.rootVisualElement.Q<VisualElement>("HostCampaignContainer");
 
-        _startCampaignButton = _uiDocument.rootVisualElement.Q<Button>("StartCampaignButton");
-        _startCampaignButton.RegisterCallback<ClickEvent>(OnStartCampaignButtonClick);
-
         _selectedCampaignDropdownField = _uiDocument.rootVisualElement.Q<DropdownField>("SelectedCampaignDropdownField");
         InitializeCampaignDropdown();
         _selectedCampaignDropdownField?.RegisterValueChangedCallback(OnSelectedCampaignChanged);
+
+        _allowedPlayersDropdownField = _uiDocument.rootVisualElement.Q<DropdownField>("AllowedPlayersDropdownField");
+        InitializeAllowedPlayersDropdown();
+        _allowedPlayersDropdownField?.RegisterValueChangedCallback(OnAllowedPlayersChanged);
+
+        _startCampaignButton = _uiDocument.rootVisualElement.Q<Button>("StartCampaignButton");
+        _startCampaignButton.RegisterCallback<ClickEvent>(OnStartCampaignButtonClick);
 
         _joinCampaignContainer = _uiDocument.rootVisualElement.Q<VisualElement>("JoinCampaignContainer");
 
@@ -53,9 +58,38 @@ public class MainMenuEvents : MonoBehaviour
         _joinCampaignButton.UnregisterCallback<ClickEvent>(OnJoinCampaignButtonClick);
         _quitButton.UnregisterCallback<ClickEvent>(OnQuitButtonClick);
 
-        _startCampaignButton.UnregisterCallback<ClickEvent>(OnStartCampaignButtonClick);
-
         _selectedCampaignDropdownField?.UnregisterValueChangedCallback(OnSelectedCampaignChanged);
+        _allowedPlayersDropdownField?.UnregisterValueChangedCallback(OnAllowedPlayersChanged);
+        _startCampaignButton.UnregisterCallback<ClickEvent>(OnStartCampaignButtonClick);
+    }
+
+    private void InitializeAllowedPlayersDropdown()
+    {
+        if (_allowedPlayersDropdownField == null)
+        {
+            return;
+        }
+
+        List<string> playerCounts = new List<string> { "1", "2", "3", "4", "5", "6", "7", "8" };
+        _allowedPlayersDropdownField.choices = playerCounts;
+
+        int initialCount = (GameSettings.AllowedPlayers >= 1 && GameSettings.AllowedPlayers <= 8)
+            ? GameSettings.AllowedPlayers
+            : 5;
+
+        string initialValue = initialCount.ToString();
+        _allowedPlayersDropdownField.SetValueWithoutNotify(initialValue);
+        GameSettings.AllowedPlayers = initialCount;
+    }
+
+    private void OnAllowedPlayersChanged(ChangeEvent<string> evt)
+    {
+        if (int.TryParse(evt.newValue, out int parsedCount) && parsedCount >= 1 && parsedCount <= 8)
+        {
+            GameSettings.AllowedPlayers = parsedCount;
+            GameSettings.Save();
+            Debug.Log($"AllowedPlayers updated to: {GameSettings.AllowedPlayers}");
+        }
     }
 
     private void InitializeCampaignDropdown()
