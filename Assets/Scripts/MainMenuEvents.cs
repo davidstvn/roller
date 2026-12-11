@@ -12,6 +12,7 @@ public class MainMenuEvents : MonoBehaviour
     private UIDocument _uiDocument;
     private Button _hostCampaignButton;
     private Button _joinCampaignButton;
+    private Button _settingsButton;
     private Button _quitButton;
     private VisualElement _defaultContainer;
     private VisualElement _hostCampaignContainer;
@@ -23,6 +24,8 @@ public class MainMenuEvents : MonoBehaviour
     private VisualElement _joinCampaignContainer;
     private ScrollView _campaignsScrollView;
     private Button _refreshButton;
+    private VisualElement _settingsContainer;
+    private TextField _playerNameTextField;
 
     [SerializeField] private SessionManager sessionManager;
     private IReadOnlyList<ISessionInfo> _availableSessions;
@@ -35,10 +38,12 @@ public class MainMenuEvents : MonoBehaviour
 
         _hostCampaignButton = _uiDocument.rootVisualElement.Q<Button>("HostCampaignButton");
         _joinCampaignButton = _uiDocument.rootVisualElement.Q<Button>("JoinCampaignButton");
+        _settingsButton = _uiDocument.rootVisualElement.Q<Button>("SettingsButton");
         _quitButton = _uiDocument.rootVisualElement.Q<Button>("QuitButton");
 
         _hostCampaignButton.RegisterCallback<ClickEvent>(OnHostCampaignButtonClick);
         _joinCampaignButton.RegisterCallback<ClickEvent>(OnJoinCampaignButtonClick);
+        _settingsButton?.RegisterCallback<ClickEvent>(OnSettingsButtonClick);
         _quitButton.RegisterCallback<ClickEvent>(OnQuitButtonClick);
 
         _hostCampaignContainer = _uiDocument.rootVisualElement.Q<VisualElement>("HostCampaignContainer");
@@ -83,6 +88,14 @@ public class MainMenuEvents : MonoBehaviour
 
         RefreshCampaignsScrollView();
 
+        _settingsContainer = _uiDocument.rootVisualElement.Q<VisualElement>("SettingsContainer");
+        _playerNameTextField = _uiDocument.rootVisualElement.Q<TextField>("PlayerNameTextField");
+        if (_playerNameTextField != null)
+        {
+            _playerNameTextField.SetValueWithoutNotify(GameSettings.PlayerName ?? string.Empty);
+            _playerNameTextField.RegisterValueChangedCallback(OnPlayerNameChanged);
+        }
+
         DisplayOnly(_defaultContainer);
     }
 
@@ -90,6 +103,7 @@ public class MainMenuEvents : MonoBehaviour
     {
         _hostCampaignButton.UnregisterCallback<ClickEvent>(OnHostCampaignButtonClick);
         _joinCampaignButton.UnregisterCallback<ClickEvent>(OnJoinCampaignButtonClick);
+        _settingsButton?.UnregisterCallback<ClickEvent>(OnSettingsButtonClick);
         _quitButton.UnregisterCallback<ClickEvent>(OnQuitButtonClick);
 
         _selectedCampaignDropdownField?.UnregisterValueChangedCallback(OnSelectedCampaignChanged);
@@ -112,6 +126,20 @@ public class MainMenuEvents : MonoBehaviour
         {
             sessionManager.SessionChanged -= RefreshCampaignsScrollView;
         }
+
+        _playerNameTextField?.UnregisterValueChangedCallback(OnPlayerNameChanged);
+    }
+
+    private void OnSettingsButtonClick(ClickEvent evt)
+    {
+        Debug.Log("Settings button clicked.");
+        DisplayOnly(_settingsContainer);
+    }
+
+    private void OnPlayerNameChanged(ChangeEvent<string> evt)
+    {
+        GameSettings.PlayerName = evt.newValue;
+        GameSettings.Save();
     }
 
     private async void OnRefreshCampaignsClicked()
@@ -463,6 +491,7 @@ public class MainMenuEvents : MonoBehaviour
         _defaultContainer.style.display = containerToShow == _defaultContainer ? DisplayStyle.Flex : DisplayStyle.None;
         _hostCampaignContainer.style.display = containerToShow == _hostCampaignContainer ? DisplayStyle.Flex : DisplayStyle.None;
         _joinCampaignContainer.style.display = containerToShow == _joinCampaignContainer ? DisplayStyle.Flex : DisplayStyle.None;
+        _settingsContainer.style.display = containerToShow == _settingsContainer ? DisplayStyle.Flex : DisplayStyle.None;
     }
 
     private void Update()
@@ -475,7 +504,9 @@ public class MainMenuEvents : MonoBehaviour
 
     private void ToggleMenuVisibility()
     {
-        if (_hostCampaignContainer.style.display == DisplayStyle.Flex || _joinCampaignContainer.style.display == DisplayStyle.Flex)
+        if (_hostCampaignContainer.style.display == DisplayStyle.Flex
+            || _joinCampaignContainer.style.display == DisplayStyle.Flex
+            || _settingsContainer.style.display == DisplayStyle.Flex)
         {
             Debug.Log("Returning to default menu.");
             DisplayOnly(_defaultContainer);
