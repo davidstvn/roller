@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using Unity.Services.Multiplayer;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UIElements;
@@ -14,8 +15,9 @@ public class MainMenuEvents : MonoBehaviour
     private VisualElement _defaultContainer;
     private VisualElement _hostCampaignContainer;
     private DropdownField _selectedCampaignDropdownField;
-    private Button _startCampaignButton;
     private DropdownField _allowedPlayersDropdownField;
+    private Button _startCampaignButton;
+    private ScrollView _playersScrollView;
     private VisualElement _joinCampaignContainer;
 
     [SerializeField] private SessionManager sessionManager;
@@ -47,6 +49,12 @@ public class MainMenuEvents : MonoBehaviour
         _startCampaignButton = _uiDocument.rootVisualElement.Q<Button>("StartCampaignButton");
         _startCampaignButton.RegisterCallback<ClickEvent>(OnStartCampaignButtonClick);
 
+        _playersScrollView = _uiDocument.rootVisualElement.Q<ScrollView>("PlayersScrollView");
+        if (sessionManager != null)
+        {
+            sessionManager.SessionChanged += RefreshPlayersScrollView;
+        }
+
         _joinCampaignContainer = _uiDocument.rootVisualElement.Q<VisualElement>("JoinCampaignContainer");
 
         DisplayOnly(_defaultContainer);
@@ -61,6 +69,80 @@ public class MainMenuEvents : MonoBehaviour
         _selectedCampaignDropdownField?.UnregisterValueChangedCallback(OnSelectedCampaignChanged);
         _allowedPlayersDropdownField?.UnregisterValueChangedCallback(OnAllowedPlayersChanged);
         _startCampaignButton.UnregisterCallback<ClickEvent>(OnStartCampaignButtonClick);
+        if (sessionManager != null)
+        {
+            sessionManager.SessionChanged -= RefreshPlayersScrollView;
+        }
+    }
+
+    private void RefreshPlayersScrollView()
+    {
+        if (_playersScrollView == null)
+            return;
+
+        _playersScrollView.Clear();
+
+        var session = sessionManager != null ? sessionManager.ActiveSession : null;
+        if (session == null || session.Players == null)
+            return;
+
+        bool isHost = sessionManager.IsCurrentPlayerHost;
+
+        foreach (var player in session.Players)
+        {
+            // Exclude the host
+            if (player.Id == session.Host)
+                continue;
+
+            string displayName = GetPlayerDisplayName(player);
+            string targetPlayerId = player.Id;
+
+            VisualElement row = new VisualElement();
+            row.style.flexDirection = FlexDirection.Row;
+            row.style.justifyContent = Justify.SpaceBetween;
+            row.style.alignItems = Align.Center;
+            row.style.paddingLeft = 8;
+            row.style.paddingRight = 8;
+            row.style.paddingTop = 4;
+            row.style.paddingBottom = 4;
+
+            Label nameLabel = new Label(displayName);
+            nameLabel.style.flexGrow = 1;
+            row.Add(nameLabel);
+
+            if (isHost)
+            {
+                Button kickButton = new Button();
+                kickButton.text = "Kick";
+                kickButton.clicked += async () =>
+                {
+                    kickButton.SetEnabled(false);
+                    try
+                    {
+                        await sessionManager.KickPlayerAsync(targetPlayerId);
+                    }
+                    finally
+                    {
+                        kickButton.SetEnabled(true);
+                    }
+                };
+                row.Add(kickButton);
+            }
+
+            _playersScrollView.Add(row);
+        }
+    }
+
+    private static string GetPlayerDisplayName(IReadOnlyPlayer player)
+    {
+        if (player.Properties != null &&
+            player.Properties.TryGetValue("name", out PlayerProperty nameProp) &&
+            !string.IsNullOrWhiteSpace(nameProp.Value))
+        {
+            return nameProp.Value;
+        }
+
+        return "Player";
     }
 
     private void InitializeAllowedPlayersDropdown()
