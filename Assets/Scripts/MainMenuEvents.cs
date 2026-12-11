@@ -324,7 +324,9 @@ public class MainMenuEvents : MonoBehaviour
 
     private void ToggleMenuVisibility()
     {
-        if (_hostCampaignContainer.style.display == DisplayStyle.Flex || _joinCampaignContainer.style.display == DisplayStyle.Flex)
+        bool hasActiveSession = sessionManager != null && sessionManager.ActiveSession != null;
+
+        if (!hasActiveSession && _hostCampaignContainer.style.display == DisplayStyle.Flex || _joinCampaignContainer.style.display == DisplayStyle.Flex)
         {
             Debug.Log("Returning to default menu.");
             DisplayOnly(_defaultContainer);
