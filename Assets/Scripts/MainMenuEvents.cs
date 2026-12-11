@@ -18,6 +18,7 @@ public class MainMenuEvents : MonoBehaviour
     private DropdownField _allowedPlayersDropdownField;
     private Button _startCampaignButton;
     private ScrollView _playersScrollView;
+    private Toggle _disableJoinToggle;
     private VisualElement _joinCampaignContainer;
 
     [SerializeField] private SessionManager sessionManager;
@@ -55,6 +56,9 @@ public class MainMenuEvents : MonoBehaviour
             sessionManager.SessionChanged += RefreshPlayersScrollView;
         }
 
+        _disableJoinToggle = _uiDocument.rootVisualElement.Q<Toggle>("DisableJoinToggle");
+        _disableJoinToggle?.RegisterValueChangedCallback(OnDisableJoinChanged);
+
         _joinCampaignContainer = _uiDocument.rootVisualElement.Q<VisualElement>("JoinCampaignContainer");
 
         DisplayOnly(_defaultContainer);
@@ -72,6 +76,23 @@ public class MainMenuEvents : MonoBehaviour
         if (sessionManager != null)
         {
             sessionManager.SessionChanged -= RefreshPlayersScrollView;
+        }
+        _disableJoinToggle?.UnregisterValueChangedCallback(OnDisableJoinChanged);
+    }
+
+    private async void OnDisableJoinChanged(ChangeEvent<bool> evt)
+    {
+        if (sessionManager == null || sessionManager.ActiveSession == null)
+            return;
+
+        _disableJoinToggle?.SetEnabled(false);
+        try
+        {
+            await sessionManager.SetSessionLockedAsync(evt.newValue);
+        }
+        finally
+        {
+            _disableJoinToggle?.SetEnabled(true);
         }
     }
 
@@ -220,7 +241,8 @@ public class MainMenuEvents : MonoBehaviour
         _startCampaignButton?.SetEnabled(false);
         try
         {
-            await sessionManager.StartSessionAsHostAsync();
+            bool isLocked = _disableJoinToggle != null && _disableJoinToggle.value;
+            await sessionManager.StartSessionAsHostAsync(isLocked: isLocked);
         }
         catch (Exception ex)
         {

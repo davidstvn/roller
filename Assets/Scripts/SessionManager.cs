@@ -163,7 +163,7 @@ public class SessionManager : MonoBehaviour
         }
     }
 
-    public async Task StartSessionAsHostAsync(string sessionType = null)
+    public async Task StartSessionAsHostAsync(string sessionType = null, bool isLocked = false)
     {
         if (_isBusy)
             return;
@@ -184,6 +184,7 @@ public class SessionManager : MonoBehaviour
                 Name = sessionName,
                 MaxPlayers = GameSettings.AllowedPlayers,
                 IsPrivate = false,
+                IsLocked = isLocked,
                 PlayerProperties = new Dictionary<string, PlayerProperty>
                 {
                     { "name", new PlayerProperty(GameSettings.PlayerName, VisibilityPropertyOptions.Public) }
@@ -204,6 +205,38 @@ public class SessionManager : MonoBehaviour
 
             StartNetcodeAsHost();
             await JoinVivoxForSessionAsync(_activeSession.Id);
+        }
+        finally
+        {
+            _isBusy = false;
+        }
+    }
+
+    public async Task SetSessionLockedAsync(bool isLocked)
+    {
+        if (_isBusy)
+            return;
+
+        if (_activeSession == null)
+            return;
+
+        if (_activeSession.Host != AuthenticationService.Instance.PlayerId)
+        {
+            LogWarning("Only the host can lock or unlock the session.");
+            return;
+        }
+
+        _isBusy = true;
+        try
+        {
+            IHostSession hostSession = _activeSession.AsHost();
+            hostSession.IsLocked = isLocked;
+            await hostSession.SavePropertiesAsync();
+            Log($"Session '{_activeSession.Name}' lock state set to: {isLocked}");
+        }
+        catch (SessionException e)
+        {
+            LogException(e);
         }
         finally
         {

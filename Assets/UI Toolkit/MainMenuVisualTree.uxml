@@ -17,6 +17,7 @@
             <ui:DropdownField label="" name="AllowedPlayersDropdownField" style="display: flex; width: 300px; align-content: flex-start; justify-content: flex-start; align-items: stretch; align-self: center;"/>
             <ui:Button text="Start Campaign" name="StartCampaignButton" class="button"/>
             <ui:ScrollView name="PlayersScrollView" style="width: 50%; align-self: center; height: 40%; margin-top: 30px; background-color: rgb(178, 178, 178);"/>
+            <ui:Toggle label="Disable Join" name="DisableJoinToggle" style="align-self: center; margin-top: 20px; background-color: rgb(153, 153, 153); font-size: 20px;"/>
         </ui:VisualElement>
         <ui:VisualElement name="JoinCampaignContainer" style="flex-grow: 1; background-color: rgb(151, 63, 112); display: none;"/>
     </ui:VisualElement>
