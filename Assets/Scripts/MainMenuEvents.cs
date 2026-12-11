@@ -17,6 +17,7 @@ public class MainMenuEvents : MonoBehaviour
     private VisualElement _defaultContainer;
     private VisualElement _hostCampaignContainer;
     private DropdownField _selectedCampaignDropdownField;
+    private DropdownField _typeDropdownField;
     private DropdownField _allowedPlayersDropdownField;
     private Button _startCampaignButton;
     private ScrollView _playersScrollView;
@@ -51,6 +52,9 @@ public class MainMenuEvents : MonoBehaviour
         _selectedCampaignDropdownField = _uiDocument.rootVisualElement.Q<DropdownField>("SelectedCampaignDropdownField");
         InitializeCampaignDropdown();
         _selectedCampaignDropdownField?.RegisterValueChangedCallback(OnSelectedCampaignChanged);
+
+        _typeDropdownField = _uiDocument.rootVisualElement.Q<DropdownField>("TypeDropdownField");
+        InitializeTypeDropdown();
 
         _allowedPlayersDropdownField = _uiDocument.rootVisualElement.Q<DropdownField>("AllowedPlayersDropdownField");
         InitializeAllowedPlayersDropdown();
@@ -398,6 +402,16 @@ public class MainMenuEvents : MonoBehaviour
         }
 
         return "Player";
+    }
+
+    private void InitializeTypeDropdown()
+    {
+        if (_typeDropdownField == null)
+            return;
+
+        const string defaultType = "Adventure";
+        _typeDropdownField.choices = new List<string> { defaultType };
+        _typeDropdownField.SetValueWithoutNotify(defaultType);
     }
 
     private void InitializeAllowedPlayersDropdown()
