@@ -54,6 +54,8 @@ public class MainMenuEvents : MonoBehaviour
         if (sessionManager != null)
         {
             sessionManager.SessionChanged += RefreshPlayersScrollView;
+            sessionManager.SessionChanged += UpdateStartCampaignButtonState;
+            sessionManager.ActiveSessionIdChanged += OnActiveSessionIdChanged;
         }
 
         _disableJoinToggle = _uiDocument.rootVisualElement.Q<Toggle>("DisableJoinToggle");
@@ -61,6 +63,7 @@ public class MainMenuEvents : MonoBehaviour
 
         _joinCampaignContainer = _uiDocument.rootVisualElement.Q<VisualElement>("JoinCampaignContainer");
 
+        UpdateStartCampaignButtonState();
         DisplayOnly(_defaultContainer);
     }
 
@@ -76,8 +79,60 @@ public class MainMenuEvents : MonoBehaviour
         if (sessionManager != null)
         {
             sessionManager.SessionChanged -= RefreshPlayersScrollView;
+            sessionManager.SessionChanged -= UpdateStartCampaignButtonState;
+            sessionManager.ActiveSessionIdChanged -= OnActiveSessionIdChanged;
         }
         _disableJoinToggle?.UnregisterValueChangedCallback(OnDisableJoinChanged);
+    }
+
+    private void OnActiveSessionIdChanged(string sessionId)
+    {
+        UpdateStartCampaignButtonState();
+        RefreshPlayersScrollView();
+    }
+
+    private void UpdateStartCampaignButtonState()
+    {
+        if (_startCampaignButton == null)
+            return;
+
+        bool isHostInSession = sessionManager != null && sessionManager.IsCurrentPlayerHost;
+        _startCampaignButton.text = isHostInSession ? "Leave Campaign" : "Start Campaign";
+    }
+
+    private async void OnStartCampaignButtonClick(ClickEvent evt)
+    {
+        if (sessionManager == null)
+        {
+            Debug.LogError("SessionManager reference is not assigned on MainMenuEvents.");
+            return;
+        }
+
+        _startCampaignButton?.SetEnabled(false);
+        try
+        {
+            if (sessionManager.IsCurrentPlayerHost)
+            {
+                Debug.Log("Leave Campaign button clicked.");
+                await sessionManager.LeaveSessionAsHostAsync();
+            }
+            else
+            {
+                Debug.Log("Start Campaign button clicked.");
+                bool isLocked = _disableJoinToggle != null && _disableJoinToggle.value;
+                await sessionManager.StartSessionAsHostAsync(isLocked: isLocked);
+            }
+        }
+        catch (Exception ex)
+        {
+            Debug.LogException(ex);
+        }
+        finally
+        {
+            UpdateStartCampaignButtonState();
+            RefreshPlayersScrollView();
+            _startCampaignButton?.SetEnabled(true);
+        }
     }
 
     private async void OnDisableJoinChanged(ChangeEvent<bool> evt)
@@ -225,32 +280,6 @@ public class MainMenuEvents : MonoBehaviour
         {
             _selectedCampaignDropdownField.SetValueWithoutNotify(string.Empty);
             GameSettings.SelectedFolder = string.Empty;
-        }
-    }
-
-    private async void OnStartCampaignButtonClick(ClickEvent evt)
-    {
-        Debug.Log("Start Campaign button clicked.");
-
-        if (sessionManager == null)
-        {
-            Debug.LogError("SessionManager reference is not assigned on MainMenuEvents.");
-            return;
-        }
-
-        _startCampaignButton?.SetEnabled(false);
-        try
-        {
-            bool isLocked = _disableJoinToggle != null && _disableJoinToggle.value;
-            await sessionManager.StartSessionAsHostAsync(isLocked: isLocked);
-        }
-        catch (Exception ex)
-        {
-            Debug.LogException(ex);
-        }
-        finally
-        {
-            _startCampaignButton?.SetEnabled(true);
         }
     }
 

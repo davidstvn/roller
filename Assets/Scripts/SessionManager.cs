@@ -574,6 +574,7 @@ public class SessionManager : MonoBehaviour
         DetachSessionEvents(removedSession);
         _activeSession = null;
         ActiveSessionIdChanged?.Invoke(null);
+        SessionChanged?.Invoke();
 
         Log($"Removed from session '{sessionId}'. Cleaning up Vivox and Netcode...");
 
@@ -620,5 +621,78 @@ public class SessionManager : MonoBehaviour
         int count = _activeSession?.Players?.Count ?? 0;
         int max = _activeSession?.MaxPlayers ?? 0;
         Log($"Player left session '{_activeSession?.Name}': {playerId} ({count}/{max} players)");
+    }
+
+    public async Task LeaveSessionAsHostAsync()
+    {
+        if (_isBusy)
+            return;
+
+        if (_activeSession == null)
+        {
+            Log("No active session to leave.");
+            return;
+        }
+
+        if (!IsCurrentPlayerHost)
+        {
+            LogWarning("Only the host can call LeaveSessionAsHostAsync. Falling back to LeaveSessionAsync.");
+            await LeaveSessionAsync();
+            return;
+        }
+
+        _isBusy = true;
+        string sessionId = _activeSession.Id;
+        string localPlayerId = AuthenticationService.Instance.PlayerId;
+
+        try
+        {
+            IHostSession hostSession = _activeSession.AsHost();
+
+            // Snapshot non-host player IDs first to avoid collection modification errors while kicking
+            List<string> playersToKick = new List<string>();
+            if (_activeSession.Players != null)
+            {
+                foreach (var player in _activeSession.Players)
+                {
+                    if (player.Id != localPlayerId)
+                    {
+                        playersToKick.Add(player.Id);
+                    }
+                }
+            }
+
+            foreach (string playerId in playersToKick)
+            {
+                try
+                {
+                    await hostSession.RemovePlayerAsync(playerId);
+                    Log($"Kicked player '{playerId}' before closing session.");
+                }
+                catch (SessionException e)
+                {
+                    LogException(e);
+                }
+            }
+
+            await LeaveVivoxChannelAsync(sessionId);
+            StopNetcode();
+
+            // DeleteAsync permanently removes the session from the backend and disconnects the host
+            await hostSession.DeleteAsync();
+            Log($"Deleted session {sessionId}.");
+        }
+        catch (SessionException e)
+        {
+            LogException(e);
+        }
+        finally
+        {
+            DetachSessionEvents(_activeSession);
+            _activeSession = null;
+            ActiveSessionIdChanged?.Invoke(null);
+            SessionChanged?.Invoke();
+            _isBusy = false;
+        }
     }
 }
