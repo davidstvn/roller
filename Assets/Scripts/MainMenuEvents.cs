@@ -320,10 +320,7 @@ public class MainMenuEvents : MonoBehaviour
 
         foreach (var player in session.Players)
         {
-            // Exclude the host
-            if (player.Id == session.Host)
-                continue;
-
+            bool isPlayerHost = player.Id == session.Host;
             string displayName = GetPlayerDisplayName(player);
             string targetPlayerId = player.Id;
 
@@ -336,11 +333,11 @@ public class MainMenuEvents : MonoBehaviour
             row.style.paddingTop = 4;
             row.style.paddingBottom = 4;
 
-            Label nameLabel = new Label(displayName);
+            Label nameLabel = new Label(isPlayerHost ? $"{displayName} (Host)" : displayName);
             nameLabel.style.flexGrow = 1;
             row.Add(nameLabel);
 
-            if (isHost)
+            if (isHost && !isPlayerHost)
             {
                 Button kickButton = new Button();
                 kickButton.text = "Kick";
@@ -478,9 +475,7 @@ public class MainMenuEvents : MonoBehaviour
 
     private void ToggleMenuVisibility()
     {
-        bool hasActiveSession = sessionManager != null && sessionManager.ActiveSession != null;
-
-        if (!hasActiveSession && _hostCampaignContainer.style.display == DisplayStyle.Flex || _joinCampaignContainer.style.display == DisplayStyle.Flex)
+        if (_hostCampaignContainer.style.display == DisplayStyle.Flex || _joinCampaignContainer.style.display == DisplayStyle.Flex)
         {
             Debug.Log("Returning to default menu.");
             DisplayOnly(_defaultContainer);
