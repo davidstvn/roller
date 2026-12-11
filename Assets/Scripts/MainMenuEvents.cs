@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Threading.Tasks;
 using Unity.Services.Multiplayer;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -20,8 +21,11 @@ public class MainMenuEvents : MonoBehaviour
     private ScrollView _playersScrollView;
     private Toggle _disableJoinToggle;
     private VisualElement _joinCampaignContainer;
+    private ScrollView _campaignsScrollView;
+    private Button _refreshButton;
 
     [SerializeField] private SessionManager sessionManager;
+    private IReadOnlyList<ISessionInfo> _availableSessions;
 
     private void Awake()
     {
@@ -49,6 +53,7 @@ public class MainMenuEvents : MonoBehaviour
 
         _startCampaignButton = _uiDocument.rootVisualElement.Q<Button>("StartCampaignButton");
         _startCampaignButton.RegisterCallback<ClickEvent>(OnStartCampaignButtonClick);
+        UpdateStartCampaignButtonState();
 
         _playersScrollView = _uiDocument.rootVisualElement.Q<ScrollView>("PlayersScrollView");
         if (sessionManager != null)
@@ -63,7 +68,21 @@ public class MainMenuEvents : MonoBehaviour
 
         _joinCampaignContainer = _uiDocument.rootVisualElement.Q<VisualElement>("JoinCampaignContainer");
 
-        UpdateStartCampaignButtonState();
+        _campaignsScrollView = _uiDocument.rootVisualElement.Q<ScrollView>("CampaignsScrollView");
+        _refreshButton = _uiDocument.rootVisualElement.Q<Button>("RefreshButton");
+
+        if (_refreshButton != null)
+        {
+            _refreshButton.clicked += OnRefreshCampaignsClicked;
+        }
+
+        if (sessionManager != null)
+        {
+            sessionManager.SessionChanged += RefreshCampaignsScrollView;
+        }
+
+        RefreshCampaignsScrollView();
+
         DisplayOnly(_defaultContainer);
     }
 
@@ -83,6 +102,141 @@ public class MainMenuEvents : MonoBehaviour
             sessionManager.ActiveSessionIdChanged -= OnActiveSessionIdChanged;
         }
         _disableJoinToggle?.UnregisterValueChangedCallback(OnDisableJoinChanged);
+
+        if (_refreshButton != null)
+        {
+            _refreshButton.clicked -= OnRefreshCampaignsClicked;
+        }
+
+        if (sessionManager != null)
+        {
+            sessionManager.SessionChanged -= RefreshCampaignsScrollView;
+        }
+    }
+
+    private async void OnRefreshCampaignsClicked()
+    {
+        if (sessionManager == null)
+            return;
+
+        _refreshButton?.SetEnabled(false);
+        try
+        {
+            QuerySessionsResults results = await sessionManager.QueryAvailableSessionsAsync();
+            if (results != null)
+            {
+                _availableSessions = (IReadOnlyList<ISessionInfo>)results.Sessions;
+                RefreshCampaignsScrollView();
+            }
+        }
+        finally
+        {
+            _refreshButton?.SetEnabled(true);
+        }
+    }
+
+    private void RefreshCampaignsScrollView()
+    {
+        if (_campaignsScrollView == null)
+            return;
+
+        _campaignsScrollView.Clear();
+
+        if (sessionManager == null)
+            return;
+
+        // If already in a session, only show that joined campaign with a "Leave" button
+        if (sessionManager.ActiveSession != null)
+        {
+            var active = sessionManager.ActiveSession;
+            int currentPlayers = active.Players?.Count ?? 0;
+            int maxPlayers = active.MaxPlayers;
+
+            VisualElement activeRow = CreateCampaignRow(
+                campaignName: active.Name,
+                playerCountText: $"{currentPlayers}/{maxPlayers}",
+                buttonText: "Leave",
+                onActionClicked: async button =>
+                {
+                    button.SetEnabled(false);
+                    try
+                    {
+                        await sessionManager.LeaveCurrentSessionAsync();
+                        RefreshCampaignsScrollView();
+                    }
+                    finally
+                    {
+                        button.SetEnabled(true);
+                    }
+                }
+            );
+
+            _campaignsScrollView.Add(activeRow);
+            return;
+        }
+
+        // Otherwise show available campaigns from the last query with a "Join" button
+        if (_availableSessions == null)
+            return;
+
+        foreach (var info in _availableSessions)
+        {
+            string sessionId = info.Id;
+            int currentPlayers = info.MaxPlayers - info.AvailableSlots;
+            int maxPlayers = info.MaxPlayers;
+
+            VisualElement row = CreateCampaignRow(
+                campaignName: info.Name,
+                playerCountText: $"{currentPlayers}/{maxPlayers}",
+                buttonText: "Join",
+                onActionClicked: async button =>
+                {
+                    button.SetEnabled(false);
+                    try
+                    {
+                        await sessionManager.JoinByIdAsync(sessionId);
+                        RefreshCampaignsScrollView();
+                    }
+                    finally
+                    {
+                        button.SetEnabled(true);
+                    }
+                }
+            );
+
+            _campaignsScrollView.Add(row);
+        }
+    }
+
+    private static VisualElement CreateCampaignRow(
+        string campaignName,
+        string playerCountText,
+        string buttonText,
+        Func<Button, Task> onActionClicked)
+    {
+        VisualElement row = new VisualElement();
+        row.style.flexDirection = FlexDirection.Row;
+        row.style.justifyContent = Justify.SpaceBetween;
+        row.style.alignItems = Align.Center;
+        row.style.paddingLeft = 8;
+        row.style.paddingRight = 8;
+        row.style.paddingTop = 4;
+        row.style.paddingBottom = 4;
+
+        Label nameLabel = new Label(campaignName);
+        nameLabel.style.flexGrow = 1;
+        row.Add(nameLabel);
+
+        Label countLabel = new Label(playerCountText);
+        countLabel.style.marginRight = 12;
+        row.Add(countLabel);
+
+        Button actionButton = new Button();
+        actionButton.text = buttonText;
+        actionButton.clicked += async () => await onActionClicked(actionButton);
+        row.Add(actionButton);
+
+        return row;
     }
 
     private void OnActiveSessionIdChanged(string sessionId)

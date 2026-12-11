@@ -4,9 +4,7 @@ using System.Threading.Tasks;
 using Unity.Netcode;
 using Unity.Services.Authentication;
 using Unity.Services.Core;
-using Unity.Services.Lobbies.Models;
 using Unity.Services.Multiplayer;
-using Unity.Services.Multiplayer.Components;
 using Unity.Services.Vivox;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -20,7 +18,7 @@ public class SessionManager : MonoBehaviour
     public ISession ActiveSession => _activeSession;
     public bool IsCurrentPlayerHost => _activeSession != null && _activeSession.Host == AuthenticationService.Instance.PlayerId;
     public event Action SessionChanged;
-    private readonly List<ISessionInfo> _queriedSessions = new();
+    private readonly List<ISessionInfo> _queriedSessions = new(); // For testing, to be deleted.
     private bool _isReady;
     private bool _isBusy;
 
@@ -264,6 +262,35 @@ public class SessionManager : MonoBehaviour
                 ISessionInfo info = _queriedSessions[i];
                 Log($"[{i}] Name: '{info.Name}' | ID: {info.Id} | Players: {info.MaxPlayers - info.AvailableSlots}/{info.MaxPlayers}");
             }
+        }
+        finally
+        {
+            _isBusy = false;
+        }
+    }
+
+    public async Task<QuerySessionsResults> QueryAvailableSessionsAsync()
+    {
+        if (_isBusy)
+            return null;
+
+        _isBusy = true;
+        try
+        {
+            var queryOptions = new QuerySessionsOptions();
+            QuerySessionsResults results = await MultiplayerService.Instance.QuerySessionsAsync(queryOptions);
+
+            var sessions = results?.Sessions;
+            int count = sessions?.Count ?? 0;
+
+            Log($"Found {count} available session(s):");
+            for (int i = 0; i < count; i++)
+            {
+                ISessionInfo info = sessions[i];
+                Log($"[{i}] Name: '{info.Name}' | ID: {info.Id} | Players: {info.MaxPlayers - info.AvailableSlots}/{info.MaxPlayers}");
+            }
+
+            return results;
         }
         finally
         {
@@ -693,6 +720,21 @@ public class SessionManager : MonoBehaviour
             ActiveSessionIdChanged?.Invoke(null);
             SessionChanged?.Invoke();
             _isBusy = false;
+        }
+    }
+
+    public async Task LeaveCurrentSessionAsync()
+    {
+        if (_activeSession == null)
+            return;
+
+        if (IsCurrentPlayerHost)
+        {
+            await LeaveSessionAsHostAsync();
+        }
+        else
+        {
+            await LeaveSessionAsync();
         }
     }
 }
