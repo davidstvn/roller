@@ -17,6 +17,7 @@ public class TransferManager : MonoBehaviour
     [SerializeField] private string folderPrefix = "";
 
     [SerializeField] private SessionManager sessionManager;
+    private bool _uploadedForCurrentSession;
 
     private void OnEnable()
     {
@@ -38,6 +39,19 @@ public class TransferManager : MonoBehaviour
     private void HandleActiveSessionIdChanged(string sessionId)
     {
         folderPrefix = string.IsNullOrWhiteSpace(sessionId) ? "" : $"{sessionId.Trim('/')}/";
+        _uploadedForCurrentSession = false;
+
+        if (string.IsNullOrWhiteSpace(sessionId) || sessionManager == null)
+            return;
+
+        if (!sessionManager.IsCurrentPlayerHost)
+            return;
+
+        if (_uploadedForCurrentSession)
+            return;
+
+        _uploadedForCurrentSession = true;
+        UploadContent();
     }
 
     [Header("Campaign Assets")]
