@@ -17,7 +17,7 @@ public class TransferManager : MonoBehaviour
     [SerializeField] private string folderPrefix = "";
 
     [SerializeField] private SessionManager sessionManager;
-    private bool _uploadedForCurrentSession;
+    private bool _uploadedForCurrentSession = false;
 
     private void OnEnable()
     {
@@ -48,7 +48,6 @@ public class TransferManager : MonoBehaviour
     private void HandleActiveSessionIdChanged(string sessionId)
     {
         folderPrefix = string.IsNullOrWhiteSpace(sessionId) ? "" : $"{sessionId.Trim('/')}/";
-        _uploadedForCurrentSession = false;
 
         if (string.IsNullOrWhiteSpace(sessionId) || sessionManager == null)
             return;
@@ -60,7 +59,6 @@ public class TransferManager : MonoBehaviour
             return;
 
         UploadContent();
-        _uploadedForCurrentSession = true;
     }
 
     [Header("Campaign Assets")]
@@ -281,6 +279,7 @@ public class TransferManager : MonoBehaviour
                 if (uploadRequest.result == UnityWebRequest.Result.Success)
                 {
                     Debug.Log($"Uploaded ({i + 1}/{filePaths.Count}): {remotePath}");
+                    _uploadedForCurrentSession = true;
                 }
                 else
                 {
@@ -392,6 +391,7 @@ public class TransferManager : MonoBehaviour
 
             if (deleteRequest.result == UnityWebRequest.Result.Success)
             {
+                _uploadedForCurrentSession = false;
                 Debug.Log($"Deleted {pathsToDelete.Count} file(s) from bucket '{bucketName}': {string.Join(", ", pathsToDelete)}");
             }
             else
