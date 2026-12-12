@@ -25,6 +25,8 @@ public class TransferManager : MonoBehaviour
         {
             sessionManager.ActiveSessionIdChanged += HandleActiveSessionIdChanged;
             HandleActiveSessionIdChanged(sessionManager.ActiveSessionId);
+
+            sessionManager.SessionDeleted += HandleSessionDeleted;
         }
     }
 
@@ -33,7 +35,14 @@ public class TransferManager : MonoBehaviour
         if (sessionManager != null)
         {
             sessionManager.ActiveSessionIdChanged -= HandleActiveSessionIdChanged;
+            sessionManager.SessionDeleted -= HandleSessionDeleted;
         }
+    }
+
+    private void HandleSessionDeleted()
+    {
+        Debug.Log("Deleting content for the deleted session.");
+        DeleteContent();
     }
 
     private void HandleActiveSessionIdChanged(string sessionId)
@@ -50,8 +59,8 @@ public class TransferManager : MonoBehaviour
         if (_uploadedForCurrentSession)
             return;
 
-        _uploadedForCurrentSession = true;
         UploadContent();
+        _uploadedForCurrentSession = true;
     }
 
     [Header("Campaign Assets")]
@@ -206,6 +215,7 @@ public class TransferManager : MonoBehaviour
 
     private IEnumerator UploadHostAssetsCoroutine(bool overwriteExisting)
     {
+        Debug.Log("Starting upload of host assets...");
         if (!HasValidSessionPrefix())
         {
             yield break;
@@ -309,6 +319,12 @@ public class TransferManager : MonoBehaviour
 
     private IEnumerator DeleteContentCorutine()
     {
+        if (!HasValidSessionPrefix())
+        {
+            Debug.LogWarning("Skipping delete: folderPrefix is empty.");
+            yield break;
+        }
+
         string baseUrl = $"https://{projectId}.supabase.co";
         string listUrl = $"{baseUrl}/storage/v1/object/list/{bucketName}";
         string cleanPrefix = string.IsNullOrWhiteSpace(folderPrefix) ? "" : folderPrefix.Trim('/');

@@ -18,6 +18,7 @@ public class SessionManager : MonoBehaviour
     public ISession ActiveSession => _activeSession;
     public bool IsCurrentPlayerHost => _activeSession != null && _activeSession.Host == AuthenticationService.Instance.PlayerId;
     public event Action SessionChanged;
+    public event Action SessionDeleted;
     private readonly List<ISessionInfo> _queriedSessions = new(); // For testing, to be deleted.
     private bool _isReady;
     private bool _isBusy;
@@ -575,6 +576,9 @@ public class SessionManager : MonoBehaviour
 
         session.Changed -= HandleSessionChanged;
         session.Changed += HandleSessionChanged;
+
+        session.Deleted -= HandleSessionDeleted;
+        session.Deleted += HandleSessionDeleted;
     }
 
     private void DetachSessionEvents(ISession session)
@@ -586,6 +590,12 @@ public class SessionManager : MonoBehaviour
         session.PlayerHasLeft -= HandlePlayerHasLeft;
         session.RemovedFromSession -= HandleRemovedFromSession;
         session.Changed -= HandleSessionChanged;
+        session.Deleted -= HandleSessionDeleted;
+    }
+
+    private void HandleSessionDeleted()
+    {
+        SessionDeleted?.Invoke();
     }
 
     private void HandleSessionChanged()
