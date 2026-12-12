@@ -17,13 +17,15 @@ public class TransferManager : MonoBehaviour
     [SerializeField] private string folderPrefix = "";
 
     [SerializeField] private SessionManager sessionManager;
-    private bool _uploadedForCurrentSession = false;
+    //private bool _uploadedForCurrentSession = false;
+    private string _downloadedForSessionId = null;
 
     private void OnEnable()
     {
         if (sessionManager != null)
         {
             sessionManager.ActiveSessionIdChanged += HandleActiveSessionIdChanged;
+            sessionManager.SessionChanged += HandleSessionChanged;
             HandleActiveSessionIdChanged(sessionManager.ActiveSessionId);
 
             sessionManager.SessionDeleted += HandleSessionDeleted;
@@ -35,6 +37,7 @@ public class TransferManager : MonoBehaviour
         if (sessionManager != null)
         {
             sessionManager.ActiveSessionIdChanged -= HandleActiveSessionIdChanged;
+            sessionManager.SessionChanged -= HandleSessionChanged;
             sessionManager.SessionDeleted -= HandleSessionDeleted;
         }
     }
@@ -45,20 +48,22 @@ public class TransferManager : MonoBehaviour
         DeleteContent();
     }
 
+    private void HandleSessionChanged()
+    {
+        TryDownloadContent();
+    }
+
     private void HandleActiveSessionIdChanged(string sessionId)
     {
         folderPrefix = string.IsNullOrWhiteSpace(sessionId) ? "" : $"{sessionId.Trim('/')}/";
 
-        if (string.IsNullOrWhiteSpace(sessionId) || sessionManager == null)
+        if (string.IsNullOrWhiteSpace(sessionId))
+        {
+            _downloadedForSessionId = null;
             return;
+        }
 
-        if (!sessionManager.IsCurrentPlayerHost)
-            return;
-
-        if (_uploadedForCurrentSession)
-            return;
-
-        UploadContent();
+        TryUploadContent();
     }
 
     [Header("Campaign Assets")]
@@ -85,7 +90,7 @@ public class TransferManager : MonoBehaviour
     {
         if (Keyboard.current.uKey.wasPressedThisFrame)
         {
-            UploadContent();
+            TryUploadContent();
         }
         else if (Keyboard.current.dKey.wasPressedThisFrame)
         {
@@ -95,6 +100,25 @@ public class TransferManager : MonoBehaviour
         {
             DeleteContent();
         }
+    }
+
+    private void TryDownloadContent()
+    {
+        if (sessionManager == null)
+            return;
+
+        string sessionId = sessionManager.ActiveSessionId;
+        if (string.IsNullOrWhiteSpace(sessionId))
+            return;
+
+        if (!sessionManager.AreSessionAssetsReady)
+            return;
+
+        if (_downloadedForSessionId == sessionId)
+            return;
+
+        _downloadedForSessionId = sessionId;
+        DownloadContent();
     }
 
     public void DownloadContent()
@@ -206,18 +230,24 @@ public class TransferManager : MonoBehaviour
         }
     }
 
-    public void UploadContent(bool overwriteExisting = true)
+    public void TryUploadContent(bool overwriteExisting = true)
     {
-        StartCoroutine(UploadHostAssetsCoroutine(overwriteExisting));
+        StartCoroutine(TryUploadHostAssetsCoroutine(overwriteExisting));
     }
 
-    private IEnumerator UploadHostAssetsCoroutine(bool overwriteExisting)
+    private IEnumerator TryUploadHostAssetsCoroutine(bool overwriteExisting)
     {
-        Debug.Log("Starting upload of host assets...");
+        var sessionId = sessionManager.ActiveSessionId;
+        folderPrefix = string.IsNullOrWhiteSpace(sessionId) ? "" : $"{sessionId.Trim('/')}/";
+
         if (!HasValidSessionPrefix())
-        {
             yield break;
-        }
+
+        if (!sessionManager.IsCurrentPlayerHost)
+            yield break;
+
+        if (sessionManager.AreSessionAssetsReady)
+            yield break;
 
         string baseHostDirectory = Path.Combine(Application.persistentDataPath, GameSettings.HostAssetsFolderName);
         string localDirectoryPath = string.IsNullOrWhiteSpace(GameSettings.SelectedFolder)
@@ -253,6 +283,8 @@ public class TransferManager : MonoBehaviour
 
         string baseUrl = $"https://{projectId}.supabase.co";
         string cleanPrefix = string.IsNullOrWhiteSpace(folderPrefix) ? "" : folderPrefix.Trim('/');
+            
+        int uploadedCount = 0;
 
         for (int i = 0; i < filePaths.Count; i++)
         {
@@ -263,6 +295,7 @@ public class TransferManager : MonoBehaviour
             string uploadUrl = $"{baseUrl}/storage/v1/object/{bucketName}/{escapedPath}";
 
             byte[] imageBytes = File.ReadAllBytes(localFilePath);
+
 
             using (UnityWebRequest uploadRequest = new UnityWebRequest(uploadUrl, UnityWebRequest.kHttpVerbPOST))
             {
@@ -278,14 +311,20 @@ public class TransferManager : MonoBehaviour
 
                 if (uploadRequest.result == UnityWebRequest.Result.Success)
                 {
+                    uploadedCount++;
                     Debug.Log($"Uploaded ({i + 1}/{filePaths.Count}): {remotePath}");
-                    _uploadedForCurrentSession = true;
                 }
                 else
                 {
                     Debug.LogError($"Failed to upload {fileName}: {uploadRequest.error} | {uploadRequest.downloadHandler.text}");
                 }
             }
+
+        }
+            
+        if (uploadedCount > 0)
+        {
+            _ = sessionManager.SetSessionAssetsReadyAsync(true);
         }
     }
 
@@ -391,7 +430,8 @@ public class TransferManager : MonoBehaviour
 
             if (deleteRequest.result == UnityWebRequest.Result.Success)
             {
-                _uploadedForCurrentSession = false;
+                _downloadedForSessionId = null;
+                _ = sessionManager.SetSessionAssetsReadyAsync(false);
                 Debug.Log($"Deleted {pathsToDelete.Count} file(s) from bucket '{bucketName}': {string.Join(", ", pathsToDelete)}");
             }
             else

@@ -25,6 +25,7 @@ public class SessionManager : MonoBehaviour
 
     public string ActiveSessionId => _activeSession?.Id;
     public event Action<string> ActiveSessionIdChanged;
+    public const string AssetsReadyKey = "assetsReady";
 
     public Text text;
 
@@ -125,6 +126,36 @@ public class SessionManager : MonoBehaviour
         }
     }
 
+    public bool AreSessionAssetsReady
+    {
+        get
+        {
+            if (_activeSession?.Properties == null)
+                return false;
+
+            return _activeSession.Properties.TryGetValue(AssetsReadyKey, out SessionProperty prop)
+                   && prop.Value == "true";
+        }
+    }
+
+    public async Task SetSessionAssetsReadyAsync(bool ready)
+    {
+        if (_activeSession == null || !IsCurrentPlayerHost)
+            return;
+
+        try
+        {
+            IHostSession hostSession = _activeSession.AsHost();
+            hostSession.SetProperty(AssetsReadyKey, new SessionProperty(ready ? "true" : "false", VisibilityPropertyOptions.Public));
+            await hostSession.SavePropertiesAsync();
+            Log($"Session '{AssetsReadyKey}' set to {ready}.");
+        }
+        catch (SessionException e)
+        {
+            LogException(e);
+        }
+    }
+
     public async Task KickFirstNonHostPlayerAsync()
     {
         if (_activeSession == null)
@@ -184,6 +215,10 @@ public class SessionManager : MonoBehaviour
                 MaxPlayers = GameSettings.AllowedPlayers,
                 IsPrivate = false,
                 IsLocked = isLocked,
+                SessionProperties = new Dictionary<string, SessionProperty>
+                {
+                    { AssetsReadyKey, new SessionProperty("false", VisibilityPropertyOptions.Public) }
+                },
                 PlayerProperties = new Dictionary<string, PlayerProperty>
                 {
                     { "name", new PlayerProperty(GameSettings.PlayerName, VisibilityPropertyOptions.Public) }
