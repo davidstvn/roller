@@ -1,0 +1,14 @@
+:root {
+}
+
+.sideButton {
+    margin-top: 30px;
+    margin-left: 20px;
+    width: 300px;
+}
+
+.sideDropdown {
+    width: 300px;
+    margin-top: 30px;
+    margin-left: 20px;
+}

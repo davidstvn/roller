@@ -19,6 +19,7 @@ public class TransferManager : MonoBehaviour
     [SerializeField] private SessionManager sessionManager;
     //private bool _uploadedForCurrentSession = false;
     private string _downloadedForSessionId = null;
+    public static event Action DownloadComplete;
 
     private void OnEnable()
     {
@@ -227,6 +228,7 @@ public class TransferManager : MonoBehaviour
                     }
                 }
             }
+            DownloadComplete?.Invoke();
         }
     }
 
