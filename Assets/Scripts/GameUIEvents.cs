@@ -64,7 +64,7 @@ public class GameUIEvents : NetworkBehaviour
         NetworkVariableWritePermission.Server
     );
 
-    // Server network timestamp when sound effect playback began (-1 means none played yet, <= -2 means stopped)
+    // -1 means none played yet, <= -2 means stopped
     private readonly NetworkVariable<double> _soundEffectStartServerTime = new(
         -1.0,
         NetworkVariableReadPermission.Everyone,
@@ -376,7 +376,7 @@ public class GameUIEvents : NetworkBehaviour
 
     private void OnCurrentSoundFileChanged(FixedString128Bytes previousValue, FixedString128Bytes newValue)
     {
-        // Playback is triggered when _soundStartServerTime updates so late joiners and re-plays behave consistently
+        // Currently not necessary, for later use, it can be removed otherwise.
     }
 
     private void OnSoundStartServerTimeChanged(double previousValue, double newValue)
@@ -598,7 +598,7 @@ public class GameUIEvents : NetworkBehaviour
 
     private void OnCurrentSoundEffectFileChanged(FixedString128Bytes previousValue, FixedString128Bytes newValue)
     {
-        // Playback is triggered when _soundEffectStartServerTime updates so late joiners and re-plays behave consistently
+        // Currently not necessary, for later use.
     }
 
     private void OnSoundEffectStartServerTimeChanged(double previousValue, double newValue)

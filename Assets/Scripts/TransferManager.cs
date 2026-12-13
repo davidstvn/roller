@@ -17,7 +17,6 @@ public class TransferManager : MonoBehaviour
     [SerializeField] private string folderPrefix = "";
 
     [SerializeField] private SessionManager sessionManager;
-    //private bool _uploadedForCurrentSession = false;
     private string _downloadedForSessionId = null;
     public static event Action DownloadComplete;
 
@@ -73,7 +72,6 @@ public class TransferManager : MonoBehaviour
     [Header("Background Target (Assign One)")]
     [SerializeField] private SpriteRenderer backgroundSpriteRenderer;
 
-    // Helper classes for parsing Supabase JSON response
     [Serializable]
     private class SupabaseFileList
     {
@@ -137,7 +135,6 @@ public class TransferManager : MonoBehaviour
         string baseUrl = $"https://{projectId}.supabase.co";
         string listUrl = $"{baseUrl}/storage/v1/object/list/{bucketName}";
 
-        // Prepare local directory
         string saveDirectory = Path.Combine(Application.persistentDataPath, campaignAssetsFolderName);
         if (Directory.Exists(saveDirectory))
         {
@@ -158,7 +155,6 @@ public class TransferManager : MonoBehaviour
             Directory.CreateDirectory(saveDirectory);
         }
 
-        // 1. Request the list of files in the bucket
         string jsonPayload = $"{{\"prefix\":\"{folderPrefix}\",\"limit\":100,\"offset\":0}}";
         using (UnityWebRequest listRequest = new UnityWebRequest(listUrl, "POST"))
         {
@@ -177,7 +173,6 @@ public class TransferManager : MonoBehaviour
                 yield break;
             }
 
-            // Wrap JSON array in an object so Unity's JsonUtility can parse it
             string wrappedJson = "{\"items\":" + listRequest.downloadHandler.text + "}";
             SupabaseFileList fileList = JsonUtility.FromJson<SupabaseFileList>(wrappedJson);
 
@@ -202,7 +197,6 @@ public class TransferManager : MonoBehaviour
                 yield break;
             }
 
-            // 2. Download all files
             for (int i = 0; i < files.Count; i++)
             {
                 string fileName = files[i];
@@ -369,7 +363,6 @@ public class TransferManager : MonoBehaviour
         string listUrl = $"{baseUrl}/storage/v1/object/list/{bucketName}";
         string cleanPrefix = string.IsNullOrWhiteSpace(folderPrefix) ? "" : folderPrefix.Trim('/');
 
-        // 1. List files under the target prefix in the bucket
         string listPayload = $"{{\"prefix\":\"{(string.IsNullOrEmpty(cleanPrefix) ? "" : cleanPrefix + "/")}\",\"limit\":100,\"offset\":0}}";
         List<string> pathsToDelete = new List<string>();
 
@@ -397,7 +390,6 @@ public class TransferManager : MonoBehaviour
             {
                 foreach (var item in fileList.items)
                 {
-                    // Supabase folder placeholders have id == null; skip them
                     if (string.IsNullOrEmpty(item.name) || string.IsNullOrEmpty(item.id))
                         continue;
 
@@ -415,7 +407,6 @@ public class TransferManager : MonoBehaviour
             yield break;
         }
 
-        // 2. Delete the listed objects from Supabase Storage (local folders are never touched)
         string deleteUrl = $"{baseUrl}/storage/v1/object/{bucketName}";
         string deletePayload = BuildPrefixesJson(pathsToDelete);
 

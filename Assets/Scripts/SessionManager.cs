@@ -72,24 +72,23 @@ public class SessionManager : MonoBehaviour
         }
     }
 
-    void Update()
-    {
-        if (!_isReady || Keyboard.current == null)
-            return;
+    //void Update()
+    //{
+    //    if (!_isReady || Keyboard.current == null)
+    //        return;
 
-        //try
-        //{
-        //    // H: Host a discoverable public session
-        //    if (Keyboard.current.pKey.wasPressedThisFrame)
-        //    {
-        //        PlaySound("test.wav");
-        //    }
-        //}
-        //catch (Exception e)
-        //{
-        //    LogException(e);
-        //}
-    }
+    //    try
+    //    {
+    //        if (Keyboard.current.pKey.wasPressedThisFrame)
+    //        {
+
+    //        }
+    //    }
+    //    catch (Exception e)
+    //    {
+    //        LogException(e);
+    //    }
+    //}
 
     public bool AreSessionAssetsReady
     {
@@ -530,7 +529,6 @@ public class SessionManager : MonoBehaviour
             return;
         }
 
-        // Check current host ID (accounts for host migration if a previous host left)
         if (_activeSession.Host != AuthenticationService.Instance.PlayerId)
         {
             LogWarning($"Only the current host ({_activeSession.Host}) can kick players.");
@@ -686,7 +684,6 @@ public class SessionManager : MonoBehaviour
         {
             IHostSession hostSession = _activeSession.AsHost();
 
-            // Snapshot non-host player IDs first to avoid collection modification errors while kicking
             List<string> playersToKick = new List<string>();
             if (_activeSession.Players != null)
             {
@@ -715,7 +712,6 @@ public class SessionManager : MonoBehaviour
             await LeaveVivoxChannelAsync(sessionId);
             StopNetcode();
 
-            // DeleteAsync permanently removes the session from the backend and disconnects the host
             await hostSession.DeleteAsync();
             Log($"Deleted session {sessionId}.");
         }

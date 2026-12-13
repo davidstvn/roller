@@ -22,7 +22,6 @@ public static class GameSettings
         public int allowedPlayers;
     }
 
-    // Runs automatically before the first scene loads (and before Awake/Start)
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
     private static void LoadOnStartup()
     {
@@ -40,7 +39,6 @@ public static class GameSettings
                 allowedPlayers = AllowedPlayers
             };
 
-            // prettyPrint = true makes the JSON human-readable when inspected on disk
             string json = JsonUtility.ToJson(data, prettyPrint: true);
             File.WriteAllText(FilePath, json);
         }
