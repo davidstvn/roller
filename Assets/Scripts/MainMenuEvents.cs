@@ -177,7 +177,6 @@ public class MainMenuEvents : MonoBehaviour
         if (sessionManager == null)
             return;
 
-        // If already in a session, only show that joined campaign with a "Leave" button
         if (sessionManager.ActiveSession != null)
         {
             var active = sessionManager.ActiveSession;
@@ -207,7 +206,6 @@ public class MainMenuEvents : MonoBehaviour
             return;
         }
 
-        // Otherwise show available campaigns from the last query with a "Join" button
         if (_availableSessions == null)
             return;
 
