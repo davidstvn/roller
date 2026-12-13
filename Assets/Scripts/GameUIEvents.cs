@@ -73,9 +73,8 @@ public class GameUIEvents : NetworkBehaviour
 
         InitializeHostSoundControls();
 
-        // Late joiner / initial spawn sync: seek into active sound or preload if already finished
         string initialSound = _currentSoundFile.Value.ToString();
-        if (!string.IsNullOrEmpty(initialSound))
+        if (!string.IsNullOrEmpty(initialSound) && _soundStartServerTime.Value >= 0.0)
         {
             StartCoroutine(LoadAudioClipRoutine(
                 initialSound,
@@ -167,11 +166,11 @@ public class GameUIEvents : NetworkBehaviour
             PopulateSoundDropdown();
         }
 
-        string soundFileName = _currentSoundFile.Value.ToString();
-        if (!string.IsNullOrEmpty(soundFileName))
+        string initialSound = _currentSoundFile.Value.ToString();
+        if (!string.IsNullOrEmpty(initialSound) && _soundStartServerTime.Value >= 0.0)
         {
             StartCoroutine(LoadAudioClipRoutine(
-                soundFileName,
+                initialSound,
                 playImmediately: false,
                 startServerTime: _soundStartServerTime.Value
             ));
@@ -249,6 +248,12 @@ public class GameUIEvents : NetworkBehaviour
 
     private void OnPlaySoundButtonClicked()
     {
+        if (soundAudioSource != null && soundAudioSource.isPlaying)
+        {
+            StopSoundForEveryone();
+            return;
+        }
+
         if (_soundDropdownField == null || string.IsNullOrEmpty(_soundDropdownField.value))
         {
             Debug.LogWarning("[CampaignBackgroundManager] No sound file selected in dropdown.");
@@ -256,6 +261,23 @@ public class GameUIEvents : NetworkBehaviour
         }
 
         PlaySoundForEveryone(_soundDropdownField.value);
+    }
+
+    public void StopSoundForEveryone()
+    {
+        if (!IsSpawned)
+        {
+            Debug.LogWarning("[CampaignBackgroundManager] NetworkObject is not spawned yet.");
+            return;
+        }
+
+        if (!IsHost)
+        {
+            Debug.LogWarning("[CampaignBackgroundManager] Only the Host can stop synced campaign sounds.");
+            return;
+        }
+
+        _soundStartServerTime.Value = -2.0;
     }
 
     public void PlaySoundForEveryone(string fileName)
@@ -289,6 +311,15 @@ public class GameUIEvents : NetworkBehaviour
 
     private void OnSoundStartServerTimeChanged(double previousValue, double newValue)
     {
+        if (newValue <= -2.0)
+        {
+            if (soundAudioSource != null)
+            {
+                soundAudioSource.Stop();
+            }
+            return;
+        }
+
         if (newValue < 0.0)
         {
             return;
