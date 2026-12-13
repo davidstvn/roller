@@ -3,5 +3,7 @@
     <ui:VisualElement name="GameUIContainer" style="flex-grow: 1; background-image: url(&quot;project://database/Assets/Images/default.jpg?fileID=2800000&amp;guid=d98cea3d5a8c3e649a53cbb79238e0e3&amp;type=3#default&quot;); display: flex;">
         <ui:DropdownField label="" name="BackgroundDropdownField" class="sideDropdown"/>
         <ui:Button text="Apply Background" name="ApplyBackgroundButton" class="sideButton"/>
+        <ui:DropdownField label="" name="SoundDropdownField" class="sideDropdown"/>
+        <ui:Button text="Play" name="PlaySoundButton" class="sideButton"/>
     </ui:VisualElement>
 </ui:UXML>
