@@ -143,7 +143,11 @@ public class GameUIEvents : NetworkBehaviour
         }
 
         List<string> fileNames = Directory.GetFiles(folderPath)
-            .Where(path => !path.EndsWith(".meta", System.StringComparison.OrdinalIgnoreCase))
+            .Where(path =>
+            {
+                string ext = Path.GetExtension(path).ToLowerInvariant();
+                return ext == ".jpg" || ext == ".jpeg" || ext == ".png";
+            })
             .Select(Path.GetFileName)
             .Where(name => !string.IsNullOrEmpty(name))
             .OrderBy(name => name)

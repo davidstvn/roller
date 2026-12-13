@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Threading.Tasks;
 using Unity.Netcode;
 using Unity.Services.Authentication;
@@ -71,59 +72,23 @@ public class SessionManager : MonoBehaviour
         }
     }
 
-    async void Update()
+    void Update()
     {
         if (!_isReady || Keyboard.current == null)
             return;
 
-        try
-        {
-            // H: Host a discoverable public session
-            if (Keyboard.current.hKey.wasPressedThisFrame)
-            {
-                await StartSessionAsHostAsync();
-            }
-            // L: Query and list available sessions in Console
-            else if (Keyboard.current.lKey.wasPressedThisFrame)
-            {
-                await ListAvailableSessionsAsync();
-            }
-            // J: Join the first session from the last 'L' query
-            else if (Keyboard.current.jKey.wasPressedThisFrame)
-            {
-                if (_activeSession != null)
-                {
-                    LogWarning($"Already in session '{_activeSession.Name}' ({_activeSession.Id}). Press 'K' to leave first.");
-                }
-                else if (_queriedSessions.Count > 0)
-                {
-                    await JoinByIdAsync(_queriedSessions[0].Id);
-                }
-                else
-                {
-                    LogWarning("No queried sessions cached. Press 'L' first to list sessions.");
-                }
-            }
-            // K: Leave the current active session
-            else if (Keyboard.current.kKey.wasPressedThisFrame)
-            {
-                await LeaveSessionAsync();
-            }
-            // R: Reconnect to an existing joined session after disconnect
-            else if (Keyboard.current.rKey.wasPressedThisFrame)
-            {
-                await ReconnectAsync();
-            }
-            // In Update(), replace the 'P' key block with:
-            else if (Keyboard.current.pKey.wasPressedThisFrame)
-            {
-                await KickFirstNonHostPlayerAsync();
-            }
-        }
-        catch (Exception e)
-        {
-            LogException(e);
-        }
+        //try
+        //{
+        //    // H: Host a discoverable public session
+        //    if (Keyboard.current.pKey.wasPressedThisFrame)
+        //    {
+        //        PlaySound("test.wav");
+        //    }
+        //}
+        //catch (Exception e)
+        //{
+        //    LogException(e);
+        //}
     }
 
     public bool AreSessionAssetsReady
