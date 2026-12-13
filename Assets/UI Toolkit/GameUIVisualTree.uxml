@@ -5,5 +5,7 @@
         <ui:Button text="Apply Background" name="ApplyBackgroundButton" class="sideButton"/>
         <ui:DropdownField label="" name="SoundDropdownField" class="sideDropdown"/>
         <ui:Button text="Play" name="PlaySoundButton" class="sideButton"/>
+        <ui:DropdownField label="" name="SoundEffectDropdownField" class="sideDropdown"/>
+        <ui:Button text="Play Effect 1" name="PlaySoundEffectButton" class="sideButton"/>
     </ui:VisualElement>
 </ui:UXML>
