@@ -1,8 +1,8 @@
 <ui:UXML xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:ui="UnityEngine.UIElements" xmlns:uie="UnityEditor.UIElements" noNamespaceSchemaLocation="../../UIElementsSchema/UIElements.xsd" editor-extension-mode="False">
     <Style src="project://database/Assets/UI%20Toolkit/UIStyle.uss?fileID=7433441132597879392&amp;guid=86474d3f23ca5e442abbfd949309def7&amp;type=3#UIStyle"/>
-    <ui:VisualElement name="GameUIContainer" style="flex-grow: 1; background-image: url(&quot;project://database/Assets/Images/default.jpg?fileID=2800000&amp;guid=d98cea3d5a8c3e649a53cbb79238e0e3&amp;type=3#default&quot;); display: flex;">
+    <ui:VisualElement name="GameUIContainer" style="flex-grow: 1; background-image: url(&quot;project://database/Assets/Images/default.jpg?fileID=2800000&amp;guid=d98cea3d5a8c3e649a53cbb79238e0e3&amp;type=3#default&quot;); display: flex; border-left-color: rgba(207, 0, 0, 0); border-right-color: rgba(207, 0, 0, 0); border-top-color: rgba(207, 0, 0, 0); border-bottom-color: rgba(207, 0, 0, 0);">
         <ui:DropdownField label="" name="BackgroundDropdownField" class="sideDropdown"/>
-        <ui:Button text="Apply Background" name="ApplyBackgroundButton" class="sideButton"/>
+        <ui:Button text="Apply Background" name="ApplyBackgroundButton" class="sideButton" style="border-left-color: rgba(255, 255, 255, 0); border-right-color: rgba(255, 255, 255, 0); border-top-color: rgba(255, 255, 255, 0); border-bottom-color: rgba(255, 255, 255, 0);"/>
         <ui:DropdownField label="" name="SoundDropdownField" class="sideDropdown"/>
         <ui:Button text="Play" name="PlaySoundButton" class="sideButton"/>
         <ui:DropdownField label="" name="SoundEffectDropdownField" class="sideDropdown"/>
